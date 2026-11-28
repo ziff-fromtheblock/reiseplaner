@@ -2,8 +2,18 @@
 <html lang="de" class="h-full bg-slate-50">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Familien-Reiseplaner & Kosten-Simulator – Sachsen Edition</title>
+
+  <!-- iOS / PWA Vollbild & App-Meta-Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Reiseplaner">
+  <meta name="theme-color" content="#0f172a">
+  <link id="pwa-apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="">
+  <link id="pwa-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%234f46e5'/%3E%3Ccircle cx='126' cy='54' r='22' fill='%23fde047'/%3E%3Cpath d='M0 132 Q45 92 92 118 T180 108 L180 180 L0 180 Z' fill='%2338bdf8'/%3E%3Cpath d='M0 148 Q55 124 110 146 T180 138 L180 180 L0 180 Z' fill='%230284c7'/%3E%3Ctext x='90' y='96' text-anchor='middle' font-size='56'%3E%E2%9C%88%EF%B8%8F%3C/text%3E%3C/svg%3E">
+  <link id="pwa-manifest" rel="manifest" href="">
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -13,6 +23,9 @@
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 
   <style>
+    html {
+      -webkit-tap-highlight-color: transparent;
+    }
     .card-selected {
       box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.2);
     }
@@ -22,6 +35,33 @@
     }
     #leaflet-map {
       z-index: 10;
+    }
+    /* Safe-Area Unterstützung für iPhone Notch / Dynamic Island & Home-Indicator */
+    .safe-header {
+      padding-top: env(safe-area-inset-top);
+    }
+    .safe-dock {
+      bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+    .safe-body-pb {
+      padding-bottom: calc(6.5rem + env(safe-area-inset-bottom));
+    }
+    /* Verhindert iOS-Safari Auto-Zoom beim Antippen von Eingabefeldern & Dropdowns */
+    @media (max-width: 640px) {
+      input[type="text"],
+      input[type="number"],
+      input[type="date"],
+      select,
+      textarea {
+        font-size: 16px !important;
+      }
+      input[type="range"] {
+        height: 28px;
+      }
+    }
+    /* Sanftes horizontales Scrollen auf iOS für die Flugpreis-Matrix */
+    .touch-scroll-x {
+      -webkit-overflow-scrolling: touch;
     }
   </style>
 
@@ -555,11 +595,93 @@
     let leafletMap = null;
     let mapRouteLayerGroup = null;
     let mapMarkerLayerGroup = null;
+    let mapInteractionUnlocked = window.innerWidth >= 768;
     let osrmCache = {};
     let currentRouteContext = null;
     let currentAutoIdeaProfile = null;
     let activeMapLegIndex = -1; // -1 = Gesamtroute
     let editStagesDraft = [];
+
+    // =========================================================================
+    // iOS HOME-SCREEN ICON (180x180 PNG) & WEB-MANIFEST (SINGLE-FILE-PWA)
+    // =========================================================================
+    function initPwaIconAndManifest() {
+      try {
+        const canvas = document.createElement('canvas');
+        canvas.width = 180;
+        canvas.height = 180;
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          // Hintergrund-Verlauf (Indigo → Sky)
+          const grad = ctx.createLinearGradient(0, 0, 180, 180);
+          grad.addColorStop(0, '#312e81');
+          grad.addColorStop(0.55, '#4f46e5');
+          grad.addColorStop(1, '#0284c7');
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, 180, 180);
+
+          // Warme Papercut-Sonne
+          ctx.beginPath();
+          ctx.arc(132, 50, 22, 0, Math.PI * 2);
+          ctx.fillStyle = '#fde047';
+          ctx.fill();
+
+          // Wolke
+          ctx.fillStyle = 'rgba(255,255,255,0.88)';
+          ctx.beginPath();
+          ctx.arc(46, 52, 13, 0, Math.PI * 2);
+          ctx.arc(62, 46, 16, 0, Math.PI * 2);
+          ctx.arc(78, 52, 12, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Papercut-Hügel & Meer
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.moveTo(0, 132);
+          ctx.quadraticCurveTo(50, 96, 102, 122);
+          ctx.quadraticCurveTo(145, 142, 180, 114);
+          ctx.lineTo(180, 180);
+          ctx.lineTo(0, 180);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#0369a1';
+          ctx.beginPath();
+          ctx.moveTo(0, 152);
+          ctx.quadraticCurveTo(60, 128, 120, 150);
+          ctx.quadraticCurveTo(155, 162, 180, 142);
+          ctx.lineTo(180, 180);
+          ctx.lineTo(0, 180);
+          ctx.closePath();
+          ctx.fill();
+
+          // Weißes Flugzeug-Symbol in der Mitte
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 58px -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('✈', 88, 96);
+
+          const pngUrl = canvas.toDataURL('image/png');
+          const appleIcon = document.getElementById('pwa-apple-touch-icon');
+          if (appleIcon) appleIcon.href = pngUrl;
+
+          const manifestObj = {
+            name: 'Familien-Reiseplaner Sachsen',
+            short_name: 'Reiseplaner',
+            start_url: '.',
+            display: 'standalone',
+            background_color: '#f8fafc',
+            theme_color: '#0f172a',
+            icons: [{ src: pngUrl, sizes: '180x180', type: 'image/png' }]
+          };
+          const manifestEl = document.getElementById('pwa-manifest');
+          if (manifestEl) {
+            manifestEl.href = 'data:application/manifest+json;charset=utf-8,' + encodeURIComponent(JSON.stringify(manifestObj));
+          }
+        }
+      } catch (e) {}
+    }
 
     function setElValue(id, val) {
       const el = document.getElementById(id);
@@ -595,6 +717,7 @@
     }
 
     window.onload = function() {
+      initPwaIconAndManifest();
       loadStateAndDestinations();
       renderAll();
     };
@@ -1084,8 +1207,8 @@
 
         card.innerHTML = `
           <div>
-            <!-- ENTFERNEN-BUTTON OBEN RECHTS -->
-            <button onclick="removeDestination(event, '${dest.id}')" title="Ziel aus Vergleich entfernen" class="absolute top-2.5 right-2.5 z-20 w-6 h-6 rounded-full bg-slate-800/55 hover:bg-red-600 text-white text-xs font-bold flex items-center justify-center backdrop-blur-sm transition">
+            <!-- ENTFERNEN-BUTTON OBEN RECHTS (TOUCH-FREUNDLICH) -->
+            <button onclick="removeDestination(event, '${dest.id}')" title="Ziel aus Vergleich entfernen" class="absolute top-2 right-2 z-20 w-8 h-8 sm:w-6 sm:h-6 rounded-full bg-slate-800/60 hover:bg-red-600 text-white text-sm sm:text-xs font-bold flex items-center justify-center backdrop-blur-sm transition">
               &times;
             </button>
 
@@ -1146,10 +1269,10 @@
           <div class="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-xs">
             <span class="text-[11px] font-medium text-slate-500">${calc.carDays} Mietwagentage vor Ort</span>
             <div class="flex items-center space-x-2">
-              <a href="https://www.google.com/travel/flights?q=Flights%20from%20${state.originAirport}%20to%20${dest.iata}%20on%20${addDaysToDateStr(state.departDate, calc.depOff)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/70 font-bold text-[10px] transition">
+              <a href="https://www.google.com/travel/flights?q=Flights%20from%20${state.originAirport}%20to%20${dest.iata}%20on%20${addDaysToDateStr(state.departDate, calc.depOff)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/70 font-bold text-[11px] sm:text-[10px] transition">
                 ✈️ Flüge ↗
               </a>
-              ${isSelected ? '<span class="text-indigo-600 font-extrabold text-[11px]">● Im Detailplaner aktiv</span>' : '<span class="text-indigo-600 hover:text-indigo-800 font-bold text-[11px]">Details &amp; Karte →</span>'}
+              ${isSelected ? '<span class="text-indigo-600 font-extrabold text-[11px]">● Aktiv</span>' : '<span class="text-indigo-600 hover:text-indigo-800 font-bold text-[11px]">Details →</span>'}
             </div>
           </div>
         `;
@@ -1160,7 +1283,7 @@
       // "+ EIGENES LAND / REISEZIEL ERGÄNZEN" KACHEL
       const addCard = document.createElement('div');
       addCard.onclick = () => openAddModal();
-      addCard.className = 'rounded-2xl border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/40 transition cursor-pointer p-6 flex flex-col items-center justify-center text-center min-h-[280px] group';
+      addCard.className = 'rounded-2xl border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/40 transition cursor-pointer p-6 flex flex-col items-center justify-center text-center min-h-[260px] group';
       addCard.innerHTML = `
         <div class="w-12 h-12 rounded-full bg-indigo-100 group-hover:bg-indigo-200 text-indigo-600 text-2xl font-extrabold flex items-center justify-center mb-3 transition">
           +
@@ -1212,10 +1335,10 @@
           <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span class="text-slate-500 font-semibold">Richtwert: <strong class="text-slate-900">${formatEur(calc.totalCashA)}</strong></span>
             <div class="flex items-center space-x-1.5">
-              <a href="https://www.google.com/travel/flights?q=Flights%20from%20${state.originAirport}%20to%20${idea.iata}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">
+              <a href="https://www.google.com/travel/flights?q=Flights%20from%20${state.originAirport}%20to%20${idea.iata}" target="_blank" rel="noopener" class="px-2.5 py-2 sm:py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">
                 ✈️ Flüge ↗
               </a>
-              <button onclick="adoptRadarIdea('${idea.id}')" ${alreadyAdded ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg ${alreadyAdded ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-indigo-600 hover:bg-indigo-500 text-white'} font-bold text-[11px] transition">
+              <button onclick="adoptRadarIdea('${idea.id}')" ${alreadyAdded ? 'disabled' : ''} class="px-3 py-2 sm:py-1.5 rounded-lg ${alreadyAdded ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-indigo-600 hover:bg-indigo-500 text-white'} font-bold text-[11px] transition">
                 ${alreadyAdded ? '✓ Im Vergleich' : '+ Übernehmen'}
               </button>
             </div>
@@ -1374,10 +1497,10 @@
       if (!bodyEl || !btnEl) return;
       if (state.dockCollapsed) {
         bodyEl.classList.add('hidden');
-        btnEl.textContent = '▲ Aufklappen';
+        btnEl.textContent = '▲ Auf';
       } else {
         bodyEl.classList.remove('hidden');
-        btnEl.textContent = '▼ Einklappen';
+        btnEl.textContent = '▼ Zu';
       }
     }
 
@@ -1491,7 +1614,7 @@
 
       setElChecked('check-lock-start', state.lockEarliestStart);
 
-      headerRow.innerHTML = `<th class="p-2 text-slate-400 font-medium text-xs">Hin (${calc.originCode}) ↓ / Rück →</th>`;
+      headerRow.innerHTML = `<th class="sticky left-0 z-20 bg-slate-100 p-2 text-slate-600 font-bold text-xs min-w-[92px] border-r border-slate-200 shadow-sm">Hin (${calc.originCode}) ↓<br><span class="text-[10px] font-normal text-slate-400">Rück →</span></th>`;
       body.innerHTML = '';
 
       const offsets = [-3, -2, -1, 0, 1, 2, 3];
@@ -1505,7 +1628,7 @@
         const th = document.createElement('th');
         const rDateStr = addDaysToDateStr(state.departDate, state.durationDays - 1 + r);
         const rDow = wds[new Date(rDateStr + 'T12:00:00').getDay()];
-        th.className = 'p-2 text-slate-700 font-bold text-xs';
+        th.className = 'p-2 text-slate-700 font-bold text-xs min-w-[74px]';
         th.innerHTML = `${r >= 0 ? '+' : ''}${r}T (${rDow})<br><span class="text-[10px] font-normal text-slate-500">${formatDateShort(rDateStr)}</span>`;
         headerRow.appendChild(th);
       });
@@ -1518,7 +1641,7 @@
         const dDateStr = addDaysToDateStr(state.departDate, d);
         const dDow = wds[new Date(dDateStr + 'T12:00:00').getDay()];
         const tdLabel = document.createElement('td');
-        tdLabel.className = 'p-2 font-bold text-slate-700 text-left text-xs bg-slate-100/70';
+        tdLabel.className = 'sticky left-0 z-10 p-2 font-bold text-slate-700 text-left text-xs bg-slate-100 border-r border-slate-200 shadow-sm min-w-[92px]';
         tdLabel.innerHTML = `${d >= 0 ? '+' : ''}${d}T (${dDow})<br><span class="text-[10px] font-normal text-slate-500">${formatDateShort(dDateStr)}</span>`;
         tr.appendChild(tdLabel);
 
@@ -1541,7 +1664,7 @@
             td.innerHTML = `<span class="line-through">${comboPrice} €</span><br><span class="text-[9px] text-red-500 font-semibold">${resultingDays} Tage</span>`;
           } else {
             const isSelected = (state.selectedMatrixCell.depOff === d && state.selectedMatrixCell.retOff === r);
-            td.className = `p-2 rounded cursor-pointer transition border text-xs ${
+            td.className = `p-2.5 sm:p-2 rounded cursor-pointer transition border text-xs ${
               isSelected ? 'bg-indigo-600 text-white font-black border-indigo-700 shadow' : 'bg-white hover:bg-indigo-50 border-slate-200 text-slate-800 font-semibold'
             }`;
             td.onclick = () => {
@@ -1549,7 +1672,7 @@
               saveState();
               renderAll();
             };
-            td.innerHTML = `<div>${comboPrice} € ${badge}</div><div class="text-[10px] ${isSelected ? 'text-indigo-200' : 'text-slate-400'}">${resultingDays} Tage</div>`;
+            td.innerHTML = `<div class="whitespace-nowrap">${comboPrice} € ${badge}</div><div class="text-[10px] ${isSelected ? 'text-indigo-200' : 'text-slate-400'}">${resultingDays}T</div>`;
 
             const savings = zeroDiff - priceDiff;
             if (savings > maxFlightSavings && (d !== 0 || r !== 0)) {
@@ -1645,7 +1768,7 @@
     }
 
     // =========================================================================
-    // INTERAKTIVE LEAFLET-KARTE + ECHTE OSRM-STRASSENROUTE (ESRI-LAYER OHNE KEY)
+    // INTERAKTIVE LEAFLET-KARTE + ECHTE OSRM-STRASSENROUTE (ESRI-LAYER + MOBILE SCROLL-SCHUTZ)
     // =========================================================================
     function buildFullRouteContext(dest) {
       const stages = dest.stages || [];
@@ -1719,12 +1842,37 @@
       });
     }
 
+    function syncMapScrollLockUI() {
+      const btn = document.getElementById('btn-map-scroll-lock');
+      if (!leafletMap || !btn) return;
+      if (mapInteractionUnlocked) {
+        leafletMap.dragging.enable();
+        leafletMap.touchZoom.enable();
+        btn.textContent = '🔓 Karte aktiv (zum Sperren tippen)';
+        btn.className = 'md:hidden absolute bottom-2.5 left-2.5 z-[400] px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-[11px] font-extrabold shadow-lg border border-indigo-400';
+      } else {
+        leafletMap.dragging.disable();
+        leafletMap.touchZoom.disable();
+        btn.textContent = '🔒 Karte gesperrt (tippen zum Bewegen)';
+        btn.className = 'md:hidden absolute bottom-2.5 left-2.5 z-[400] px-3 py-1.5 rounded-xl bg-slate-900/85 text-white text-[11px] font-bold shadow-lg border border-slate-700 backdrop-blur-sm';
+      }
+    }
+
+    function toggleMapScrollLock() {
+      mapInteractionUnlocked = !mapInteractionUnlocked;
+      syncMapScrollLockUI();
+    }
+
     function ensureLeafletMap(centerLat, centerLon) {
       const mapEl = document.getElementById('leaflet-map');
       if (!mapEl || typeof L === 'undefined') return false;
 
       if (!leafletMap) {
-        leafletMap = L.map('leaflet-map', { zoomControl: true }).setView([centerLat, centerLon], 7);
+        leafletMap = L.map('leaflet-map', {
+          zoomControl: true,
+          dragging: mapInteractionUnlocked,
+          touchZoom: mapInteractionUnlocked
+        }).setView([centerLat, centerLon], 7);
 
         const esriStreet = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
           attribution: 'Tiles &copy; Esri | Routing: OSRM',
@@ -1748,6 +1896,7 @@
 
         mapRouteLayerGroup = L.layerGroup().addTo(leafletMap);
         mapMarkerLayerGroup = L.layerGroup().addTo(leafletMap);
+        syncMapScrollLockUI();
       }
 
       setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 80);
@@ -1800,7 +1949,7 @@
 
       const isAllActive = activeMapLegIndex === -1;
       let html = `
-        <button type="button" onclick="focusMapLeg(-1)" class="px-3 py-1.5 rounded-xl border text-xs font-bold shadow-sm transition ${
+        <button type="button" onclick="focusMapLeg(-1)" class="px-3 py-2 sm:py-1.5 rounded-xl border text-xs font-bold shadow-sm transition ${
           isAllActive ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
         }">
           🗺️ Gesamtroute (${ctx.legs.length} Abschnitte)
@@ -1812,10 +1961,10 @@
         const isActive = i === activeMapLegIndex;
         return `
           <div class="inline-flex items-center rounded-xl border ${isActive ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-500/20' : 'border-slate-300 bg-white'} overflow-hidden shadow-sm transition">
-            <button type="button" onclick="focusMapLeg(${i})" class="px-3 py-1.5 text-xs font-bold ${isActive ? 'text-indigo-700' : 'text-slate-700'} hover:bg-slate-50 transition">
+            <button type="button" onclick="focusMapLeg(${i})" class="px-3 py-2 sm:py-1.5 text-xs font-bold ${isActive ? 'text-indigo-700' : 'text-slate-700'} hover:bg-slate-50 transition">
               ${leg.pillLabel}
             </button>
-            <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" title="Teilstrecke in Google Maps öffnen" class="px-2.5 py-1.5 text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+            <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" title="Teilstrecke in Google Maps öffnen" class="px-2.5 py-2 sm:py-1.5 text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white transition">
               Maps ↗
             </a>
           </div>
@@ -1878,7 +2027,6 @@
           leafletMap.fitBounds(fullGeo.getBounds(), { padding: [36, 36] });
         }
       } else {
-        // Fallback-Verbindungslinie, falls OSRM vorübergehend nicht erreichbar
         const pts = ctx.nodes.map(n => [n.lat, n.lon]);
         L.polyline(pts, { color: '#0284c7', weight: 3, dashArray: '6, 8', opacity: 0.75 }).addTo(mapRouteLayerGroup);
       }
@@ -1940,10 +2088,10 @@
                   <span class="font-extrabold text-slate-800 block">${distKm} km</span>
                   <span class="text-[11px] text-slate-500 font-medium">${durationHours} Std. ${durationMins} Min.</span>
                 </div>
-                <button type="button" onclick="focusMapLeg(${idx})" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] transition">
+                <button type="button" onclick="focusMapLeg(${idx})" class="px-2.5 py-2 sm:py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] transition">
                   📍 Fokus
                 </button>
-                <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition">
+                <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-2 sm:py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition">
                   Google Maps ↗
                 </a>
               </div>
@@ -1999,16 +2147,16 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="focusMapLeg(${idx})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 text-[11px] transition">
+            <button type="button" onclick="focusMapLeg(${idx})" class="px-2.5 py-2 sm:py-1.5 rounded-lg bg-white hover:bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 text-[11px] transition">
               📍 Karte
             </button>
-            <a href="${gmapsLegUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shadow-sm transition">
+            <a href="${gmapsLegUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-2 sm:py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shadow-sm transition">
               🗺️ Maps ↗
             </a>
-            <a href="${airbnbUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white font-bold text-[11px] shadow-sm transition">
+            <a href="${airbnbUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-2 sm:py-1.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white font-bold text-[11px] shadow-sm transition">
               🏠 Airbnb ↗
             </a>
-            <a href="${bookingUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 font-bold border border-slate-300 text-[11px] transition">
+            <a href="${bookingUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-2 sm:py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 font-bold border border-slate-300 text-[11px] transition">
               🛏️ Booking ↗
             </a>
           </div>
@@ -2065,7 +2213,7 @@
             </p>
           </div>
 
-          <a href="https://www.google.com/travel/flights?q=Flights%20from%20${ap.code}%20to%20${dest.iata}%20on%20${actualDepDate}%20return%20${actualRetDate}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="w-full py-1.5 text-center bg-slate-100 hover:bg-slate-200 rounded-lg font-bold text-[11px] text-slate-700 block">
+          <a href="https://www.google.com/travel/flights?q=Flights%20from%20${ap.code}%20to%20${dest.iata}%20on%20${actualDepDate}%20return%20${actualRetDate}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="w-full py-2 sm:py-1.5 text-center bg-slate-100 hover:bg-slate-200 rounded-lg font-bold text-[11px] text-slate-700 block">
             ✈️ Flights ↗
           </a>
         `;
@@ -2230,12 +2378,12 @@
         <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
           <div class="flex items-center gap-2">
             <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">${idx + 1}</span>
-            <input type="text" value="${(st.name || '').replace(/"/g, '&quot;')}" oninput="updateEditStageField(${idx}, 'name', this.value)" placeholder="Etappenname" class="flex-1 px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold text-xs" />
-            <input type="number" min="1" max="20" value="${st.nights || 1}" oninput="updateEditStageField(${idx}, 'nights', this.value)" class="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold text-xs text-center" title="Nächte" />
+            <input type="text" value="${(st.name || '').replace(/"/g, '&quot;')}" oninput="updateEditStageField(${idx}, 'name', this.value)" placeholder="Etappenname" class="flex-1 px-2 py-1.5 sm:py-1 rounded-lg border border-slate-300 bg-white font-bold text-xs" />
+            <input type="number" min="1" max="20" value="${st.nights || 1}" oninput="updateEditStageField(${idx}, 'nights', this.value)" class="w-16 px-2 py-1.5 sm:py-1 rounded-lg border border-slate-300 bg-white font-bold text-xs text-center" title="Nächte" />
             <span class="text-[10px] text-slate-500 font-semibold">N.</span>
-            ${editStagesDraft.length > 1 ? `<button type="button" onclick="removeEditStage(${idx})" class="w-6 h-6 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs">&times;</button>` : ''}
+            ${editStagesDraft.length > 1 ? `<button type="button" onclick="removeEditStage(${idx})" class="w-7 h-7 sm:w-6 sm:h-6 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs">&times;</button>` : ''}
           </div>
-          <input type="text" value="${(st.routeStops || '').replace(/"/g, '&quot;')}" oninput="updateEditStageField(${idx}, 'routeStops', this.value)" placeholder="Highlights unterwegs..." class="w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-600" />
+          <input type="text" value="${(st.routeStops || '').replace(/"/g, '&quot;')}" oninput="updateEditStageField(${idx}, 'routeStops', this.value)" placeholder="Highlights unterwegs..." class="w-full px-2 py-1.5 sm:py-1 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-600" />
         </div>
       `).join('');
     }
@@ -2346,7 +2494,7 @@
         : IDEA_KNOWLEDGE_BASE;
 
       container.innerHTML = matches.map(m => `
-        <button type="button" onclick="pickIdeaSuggestion('${m.name.replace(/'/g, "\\'")}')" class="px-2.5 py-1 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 border border-slate-200 text-[11px] font-bold transition">
+        <button type="button" onclick="pickIdeaSuggestion('${m.name.replace(/'/g, "\\'")}')" class="px-2.5 py-1.5 sm:py-1 rounded-full bg-slate-100 hover:bg-indigo-100 text-slate-700 hover:text-indigo-800 border border-slate-200 text-[11px] font-bold transition">
           ✨ ${m.name} (${m.iata})
         </button>
       `).join('');
@@ -2578,39 +2726,39 @@
     }
   </script>
 </head>
-<body class="min-h-full bg-slate-50 text-slate-900 pb-24">
+<body class="min-h-full bg-slate-50 text-slate-900 safe-body-pb">
   <!-- Toast Benachrichtigungen -->
-  <div id="toast-container" class="fixed bottom-24 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+  <div id="toast-container" class="fixed bottom-28 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 max-w-sm"></div>
 
-  <!-- Kopfzeile -->
-  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-md">
-    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
-      <div>
-        <div class="flex flex-wrap items-center gap-2">
-          <h1 class="text-base sm:text-lg font-black tracking-tight">Familien-Reiseplaner &amp; Kosten-Simulator</h1>
-          <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 text-[11px] font-bold">Sachsen Edition</span>
+  <!-- Kompakte, iPhone-Safe-Area-fähige Kopfzeile -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-md safe-header">
+    <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <h1 class="text-sm sm:text-lg font-black tracking-tight truncate">Familien-Reiseplaner</h1>
+          <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 text-[10px] sm:text-[11px] font-bold shrink-0">Sachsen</span>
         </div>
-        <p class="text-xs text-slate-400 mt-0.5">Live-Kostenvergleich, Abflughäfen, ±3-Tage-Matrix &amp; Straßenrouten ab Sachsen</p>
+        <p class="hidden sm:block text-xs text-slate-400 mt-0.5">Live-Kostenvergleich, Abflughäfen, ±3-Tage-Matrix &amp; Straßenrouten ab Sachsen</p>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <button type="button" onclick="toggleFerienModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-100 transition">
-          📅 Ferien Sachsen
+      <div class="flex items-center gap-1.5 sm:gap-2">
+        <button type="button" onclick="toggleFerienModal()" title="Ferien Sachsen" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-100 transition">
+          📅 <span class="hidden sm:inline">Ferien Sachsen</span><span class="sm:hidden">Ferien</span>
         </button>
-        <button type="button" onclick="openAddModal()" class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition">
-          + Eigenes Ziel
+        <button type="button" onclick="openAddModal()" title="Eigenes Ziel" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition">
+          + <span class="hidden sm:inline">Eigenes Ziel</span><span class="sm:hidden">Ziel</span>
         </button>
-        <button type="button" onclick="openBackupModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-100 transition">
-          💾 Backup
+        <button type="button" onclick="openBackupModal()" title="Backup & Export" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-100 transition">
+          💾 <span class="hidden md:inline">Backup</span>
         </button>
-        <button type="button" onclick="resetToDefaults()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-300 transition">
-          ↺ Reset
+        <button type="button" onclick="resetToDefaults()" title="Auf Standard zurücksetzen" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-300 transition">
+          ↺ <span class="hidden md:inline">Reset</span>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-4 py-6 space-y-6">
+  <main class="max-w-7xl mx-auto px-3 sm:px-4 py-4 sm:py-6 space-y-5 sm:space-y-6">
     <!-- Steuerungs-Panel -->
     <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5 space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
@@ -2618,20 +2766,20 @@
           <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Reiseparameter &amp; Budget-Regler</h2>
           <p class="text-xs text-slate-500">Alle Änderungen wirken sofort auf Kacheln, Diagramme und Etappen.</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2 text-xs">
-          <select id="filter-mood" onchange="applyFilters()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold">
+        <div class="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2 text-xs w-full sm:w-auto">
+          <select id="filter-mood" onchange="applyFilters()" class="px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white font-semibold">
             <option value="all">Alle Klimatypen</option>
             <option value="warm_beach">☀️ Warm &amp; Badebuchten</option>
             <option value="atlantic_active">🌊 Atlantik &amp; Aktiv</option>
             <option value="nordic_nature">🏔️ Nordisch &amp; Natur</option>
           </select>
-          <select id="filter-budget" onchange="applyFilters()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold">
+          <select id="filter-budget" onchange="applyFilters()" class="px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white font-semibold">
             <option value="all">Alle Budgets</option>
             <option value="5500">Bis 5.500 €</option>
             <option value="7000">Bis 7.000 €</option>
             <option value="8500">Bis 8.500 €</option>
           </select>
-          <select id="filter-sort" onchange="applyFilters()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold">
+          <select id="filter-sort" onchange="applyFilters()" class="px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white font-semibold">
             <option value="default">Sortierung: Standard</option>
             <option value="price-asc">Preis: aufsteigend</option>
             <option value="price-desc">Preis: absteigend</option>
@@ -2645,12 +2793,12 @@
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
           <div class="flex justify-between items-center gap-2">
             <label for="group-select" class="font-bold text-slate-700">Reisegruppe</label>
-            <button type="button" onclick="openExpertModal()" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white hover:bg-indigo-50 border border-slate-300 text-slate-700 hover:text-indigo-700 font-bold text-[10px] transition" title="Datengrundlage & Rechenannahmen anpassen">
+            <button type="button" onclick="openExpertModal()" class="inline-flex items-center gap-1 px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-lg bg-white hover:bg-indigo-50 border border-slate-300 text-slate-700 hover:text-indigo-700 font-bold text-[11px] sm:text-[10px] transition" title="Datengrundlage & Rechenannahmen anpassen">
               ⚙️ Erweitert
               <span id="expert-modified-dot" class="hidden w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
             </button>
           </div>
-          <select id="group-select" onchange="updateGroup(this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold">
+          <select id="group-select" onchange="updateGroup(this.value)" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white font-bold">
             <option value="2_2">Familie (2 Erw + 2 Kinder)</option>
             <option value="2_1">Familie (2 Erw + 1 Kind)</option>
             <option value="2_3">Familie (2 Erw + 3 Kinder)</option>
@@ -2662,20 +2810,20 @@
           </select>
 
           <div class="grid grid-cols-2 gap-2">
-            <div class="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-2 py-1">
+            <div class="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-2 py-1.5 sm:py-1">
               <span class="text-[11px] font-semibold text-slate-600">Erw.</span>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="adjustPersons('adults', -1)" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700">−</button>
-                <span id="val-adults-count" class="font-black text-slate-900 w-3 text-center">2</span>
-                <button type="button" onclick="adjustPersons('adults', 1)" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700">+</button>
+                <button type="button" onclick="adjustPersons('adults', -1)" class="w-7 h-7 sm:w-5 sm:h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700">−</button>
+                <span id="val-adults-count" class="font-black text-slate-900 w-4 text-center">2</span>
+                <button type="button" onclick="adjustPersons('adults', 1)" class="w-7 h-7 sm:w-5 sm:h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700">+</button>
               </div>
             </div>
-            <div class="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-2 py-1">
+            <div class="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-2 py-1.5 sm:py-1">
               <span class="text-[11px] font-semibold text-slate-600">Kinder</span>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="adjustPersons('kids', -1)" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700">−</button>
-                <span id="val-kids-count" class="font-black text-slate-900 w-3 text-center">2</span>
-                <button type="button" onclick="adjustPersons('kids', 1)" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700">+</button>
+                <button type="button" onclick="adjustPersons('kids', -1)" class="w-7 h-7 sm:w-5 sm:h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700">−</button>
+                <span id="val-kids-count" class="font-black text-slate-900 w-4 text-center">2</span>
+                <button type="button" onclick="adjustPersons('kids', 1)" class="w-7 h-7 sm:w-5 sm:h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700">+</button>
               </div>
             </div>
           </div>
@@ -2685,7 +2833,7 @@
               <label for="input-depart-date" class="font-bold text-slate-700">Wunsch-Abflug</label>
               <span id="val-depart-weekday" class="font-extrabold text-indigo-600">Mo, 12.07.2027</span>
             </div>
-            <input type="date" id="input-depart-date" value="2027-07-12" onchange="updateParam('departDate', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold" />
+            <input type="date" id="input-depart-date" value="2027-07-12" onchange="updateParam('departDate', this.value)" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white font-semibold" />
           </div>
         </div>
 
@@ -2693,7 +2841,7 @@
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
           <div>
             <label for="select-origin-airport" class="font-bold text-slate-700 block mb-1">Abflughafen</label>
-            <select id="select-origin-airport" onchange="updateParam('originAirport', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold">
+            <select id="select-origin-airport" onchange="updateParam('originAirport', this.value)" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white font-bold">
               <option value="LEJ">Leipzig/Halle (LEJ)</option>
               <option value="BER">Berlin Brandenburg (BER)</option>
               <option value="FRA">Frankfurt (FRA)</option>
@@ -2702,8 +2850,8 @@
             </select>
           </div>
 
-          <label class="flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
-            <input type="checkbox" id="check-rail-fly" onchange="updateParam('railAndFlyIncluded', this.checked)" class="rounded border-slate-300 text-indigo-600" />
+          <label class="flex items-center gap-2.5 py-1 font-semibold text-slate-700 cursor-pointer">
+            <input type="checkbox" id="check-rail-fly" onchange="updateParam('railAndFlyIncluded', this.checked)" class="w-4 h-4 rounded border-slate-300 text-indigo-600" />
             <span>Rail&amp;Fly / Zubringer inkl.</span>
           </label>
 
@@ -2745,8 +2893,8 @@
 
         <!-- Block 4: Mietwagen-Versatz -->
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-          <label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
-            <input type="checkbox" id="check-car-offset" checked onchange="updateParam('carOffsetEnabled', this.checked)" class="rounded border-slate-300 text-indigo-600" />
+          <label class="flex items-center gap-2.5 py-1 font-bold text-slate-700 cursor-pointer">
+            <input type="checkbox" id="check-car-offset" checked onchange="updateParam('carOffsetEnabled', this.checked)" class="w-4 h-4 rounded border-slate-300 text-indigo-600" />
             <span>Mietwagen-Versatz aktiv</span>
           </label>
 
@@ -2792,37 +2940,37 @@
           </div>
           <p id="detail-subtitle" class="text-xs text-slate-500 mt-1">–</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-          <button type="button" onclick="openEditDestModal()" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold transition">
-            ✏️ Preise &amp; Etappen bearbeiten
+        <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+          <button type="button" onclick="openEditDestModal()" class="flex-1 sm:flex-none px-3.5 py-2.5 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300 text-xs font-bold transition">
+            ✏️ Preise &amp; Etappen
           </button>
-          <a id="detail-google-flights-btn" href="https://www.google.com/travel/flights" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-sm transition">
-            ✈️ Flüge auf Google Flights suchen ↗
+          <a id="detail-google-flights-btn" href="https://www.google.com/travel/flights" target="_blank" rel="noopener" class="flex-1 sm:flex-none text-center px-3.5 py-2.5 sm:py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold shadow-sm transition">
+            ✈️ Google Flights ↗
           </a>
         </div>
       </div>
 
       <!-- KPI-Zeile -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-          <div class="text-[11px] font-bold text-slate-500">Gesamtkosten (Variante A)</div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-3.5">
+        <div class="p-3 sm:p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">Gesamtkosten (Var. A)</div>
           <div id="kpi-total-cost" class="text-lg font-black text-slate-900 mt-0.5">0 €</div>
           <div class="text-[11px] text-slate-500 mt-0.5"><span id="kpi-per-person" class="font-bold text-indigo-600">0 €/P.</span> • <span id="kpi-dest-name">–</span></div>
         </div>
-        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="p-3 sm:p-3.5 rounded-xl bg-slate-50 border border-slate-200">
           <div class="text-[11px] font-bold text-slate-500">Flüge &amp; Zubringer</div>
           <div id="kpi-flight-cost" class="text-lg font-black text-slate-900 mt-0.5">0 €</div>
           <div class="text-[11px] text-slate-500 mt-0.5"><span id="kpi-flight-airport" class="font-bold">–</span> • <span id="kpi-flight-dates">–</span></div>
         </div>
-        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-          <div class="text-[11px] font-bold text-slate-500">Unterkunft &amp; Mietwagen</div>
+        <div class="p-3 sm:p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-[11px] font-bold text-slate-500">Unterkunft &amp; Auto</div>
           <div id="kpi-stay-car" class="text-lg font-black text-slate-900 mt-0.5">0 €</div>
           <div class="text-[11px] text-slate-500 mt-0.5"><span id="kpi-car-savings" class="font-bold text-emerald-700">–</span> • <span id="kpi-stay-detail">–</span></div>
         </div>
-        <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
-          <div class="flex items-center justify-between">
-            <span id="kpi-lej-title" class="text-[11px] font-bold text-slate-500">LEJ-Komfortbonus</span>
-            <span id="kpi-lej-tag" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700">–</span>
+        <div class="p-3 sm:p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="flex items-center justify-between gap-1">
+            <span id="kpi-lej-title" class="text-[11px] font-bold text-slate-500 truncate">LEJ-Komfortbonus</span>
+            <span id="kpi-lej-tag" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 shrink-0">–</span>
           </div>
           <div id="kpi-lej-advantage" class="text-lg font-black text-indigo-600 mt-0.5">0 €</div>
           <div id="kpi-lej-sub" class="text-[11px] text-slate-500 mt-0.5">–</div>
@@ -2830,11 +2978,11 @@
       </div>
 
       <!-- SCHRITT 1: Anreise, Abflughäfen, Check24 & ±3-Tage Flugpreis-Matrix -->
-      <div class="rounded-2xl bg-slate-50/80 border border-slate-200 p-4 sm:p-5 space-y-5">
+      <div class="rounded-2xl bg-slate-50/80 border border-slate-200 p-3.5 sm:p-5 space-y-5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black uppercase">Schritt 1 • Anreise</span>
-            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Abflughäfen im Vergleich &amp; Flugpreis-Matrix</h3>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Abflughäfen &amp; Flugpreis-Matrix</h3>
           </div>
           <span id="active-origin-badge" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">LEJ</span>
         </div>
@@ -2843,18 +2991,18 @@
         <div id="airports-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
 
         <!-- Gabelflug & Mietwagen-Einweggebühr -->
-        <div class="p-3.5 rounded-xl bg-white border border-slate-200 flex flex-wrap items-center gap-4 text-xs">
-          <div>
-            <label for="detail-arrival-select" class="font-bold text-slate-700 mr-1.5">Zielflughafen:</label>
-            <select id="detail-arrival-select" onchange="onArrivalAirportChange(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold"></select>
+        <div class="p-3.5 rounded-xl bg-white border border-slate-200 grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-3 sm:gap-4 text-xs">
+          <div class="flex flex-col sm:flex-row sm:items-center gap-1">
+            <label for="detail-arrival-select" class="font-bold text-slate-700">Zielflughafen:</label>
+            <select id="detail-arrival-select" onchange="onArrivalAirportChange(this.value)" class="px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white font-semibold"></select>
           </div>
-          <div>
-            <label for="detail-return-select" class="font-bold text-slate-700 mr-1.5">Rückflug:</label>
-            <select id="detail-return-select" onchange="onReturnAirportChange(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold"></select>
+          <div class="flex flex-col sm:flex-row sm:items-center gap-1">
+            <label for="detail-return-select" class="font-bold text-slate-700">Rückflug:</label>
+            <select id="detail-return-select" onchange="onReturnAirportChange(this.value)" class="px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white font-semibold"></select>
           </div>
-          <div>
-            <label for="detail-car-fee" class="font-bold text-slate-700 mr-1.5">Einweg-Mietwagen (€):</label>
-            <input type="number" id="detail-car-fee" value="0" onchange="updateOneWayCarFee(this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold" />
+          <div class="flex items-center justify-between sm:justify-start gap-2">
+            <label for="detail-car-fee" class="font-bold text-slate-700">Einweg-Mietwagen (€):</label>
+            <input type="number" id="detail-car-fee" value="0" onchange="updateOneWayCarFee(this.value)" class="w-24 sm:w-20 px-2.5 py-1.5 sm:py-1 rounded-lg border border-slate-300 bg-white font-bold" />
           </div>
         </div>
 
@@ -2869,19 +3017,21 @@
             <div id="check24-cat-examples" class="text-[11px] text-slate-500">–</div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 shrink-0">
-            <select id="select-car-category" onchange="updateCarCategory(this.value)" class="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white font-bold text-slate-800 text-xs">
+          <div class="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 shrink-0">
+            <select id="select-car-category" onchange="updateCarCategory(this.value)" class="px-2.5 py-2 sm:py-1.5 rounded-lg border border-amber-300 bg-white font-bold text-slate-800 text-xs">
               <option value="suv_mid">SUV (Sportage / Symbioz / Rafale)</option>
               <option value="kombi">Kombi (Octavia / Golf Variant)</option>
               <option value="kompakt">Kompaktklasse (Golf / Leon)</option>
               <option value="van">Van / 7-Sitzer (Touran / Espace)</option>
             </select>
-            <button type="button" onclick="copyCheck24Summary()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100 text-slate-800 border border-amber-300 font-bold text-xs transition">
-              📋 Eckdaten kopieren
-            </button>
-            <a href="https://mietwagen.check24.de/mietwagen-am-flughafen" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow-sm transition">
-              🚗 Bei Check24 suchen ↗
-            </a>
+            <div class="flex items-center gap-2">
+              <button type="button" onclick="copyCheck24Summary()" class="flex-1 sm:flex-none px-3 py-2 sm:py-1.5 rounded-xl bg-white hover:bg-amber-100 text-slate-800 border border-amber-300 font-bold text-xs transition">
+                📋 Eckdaten kopieren
+              </button>
+              <a href="https://mietwagen.check24.de/mietwagen-am-flughafen" target="_blank" rel="noopener noreferrer" class="flex-1 sm:flex-none text-center px-3.5 py-2 sm:py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow-sm transition">
+                🚗 Check24 ↗
+              </a>
+            </div>
           </div>
         </div>
 
@@ -2891,22 +3041,25 @@
             <div>
               <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">±3-Tage Flugpreis-Matrix (für gewählten Abflughafen)</h3>
               <p class="text-[11px] text-slate-500 mt-0.5">
-                <b>Zeilen (↓):</b> Hinflug-Verschiebung • <b>Spalten (→):</b> Rückflug-Verschiebung • <b>⚡</b> Günstige Wochenmitte (Di/Mi) • <b>🌅</b> Früher Start (-2T) • <b>⏰</b> Frühe Rückkehr (-3T)
+                <b>Zeilen (↓):</b> Hinflug • <b>Spalten (→):</b> Rückflug • <b>⚡</b> Günstige Wochenmitte (Di/Mi) • <b>🌅</b> Früher Start • <b>⏰</b> Frühe Rückkehr
               </p>
             </div>
-            <label class="flex items-center gap-1.5 text-xs font-semibold text-slate-600 cursor-pointer">
-              <input type="checkbox" id="check-lock-start" onchange="toggleLockStart(this.checked)" class="rounded border-slate-300 text-indigo-600" />
+            <label class="flex items-center gap-2 py-1 text-xs font-semibold text-slate-600 cursor-pointer">
+              <input type="checkbox" id="check-lock-start" onchange="toggleLockStart(this.checked)" class="w-4 h-4 rounded border-slate-300 text-indigo-600" />
               <span>Früheren Hinflug sperren</span>
             </label>
           </div>
           <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs space-y-1">
             <div id="advisor-recommendation" class="font-extrabold text-emerald-950">–</div>
             <div id="advisor-savings-detail" class="text-emerald-800">–</div>
-            <button type="button" id="btn-apply-advisor" onclick="applyAdvisorRecommendation()" class="hidden mt-1 px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]">
+            <button type="button" id="btn-apply-advisor" onclick="applyAdvisorRecommendation()" class="hidden mt-1.5 px-3.5 py-2 sm:py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-[11px]">
               Empfehlung übernehmen
             </button>
           </div>
-          <div class="overflow-x-auto bg-white rounded-xl border border-slate-200 p-2">
+          <div class="sm:hidden text-[11px] font-semibold text-indigo-600 text-center">
+            ← Seitlich wischen für alle Rückflug-Tage →
+          </div>
+          <div class="overflow-x-auto touch-scroll-x bg-white rounded-xl border border-slate-200 p-1.5 sm:p-2">
             <table class="w-full text-center border-collapse">
               <thead><tr id="matrix-header-row"></tr></thead>
               <tbody id="matrix-body" class="space-y-1"></tbody>
@@ -2930,7 +3083,7 @@
             <div id="var-a-price" class="text-2xl font-black text-indigo-700">0 €</div>
             <p id="var-a-days-label" class="text-xs text-slate-700">–</p>
             <div class="pt-1 flex flex-wrap items-center gap-2">
-              <a href="https://mietwagen.check24.de/mietwagen-am-flughafen" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 text-[11px] font-bold transition">
+              <a href="https://mietwagen.check24.de/mietwagen-am-flughafen" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-3 py-1.5 sm:px-2.5 sm:py-1 rounded-lg bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 text-[11px] font-bold transition">
                 🚗 Mietwagen bei Check24 prüfen ↗
               </a>
             </div>
@@ -2957,22 +3110,25 @@
           <span id="map-status" class="text-[11px] font-semibold text-slate-500">–</span>
         </div>
 
-        <!-- Interaktive Leaflet-Straßenkarte + Google-Maps-Routenlinks -->
-        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-4 space-y-3">
+        <!-- Interaktive Leaflet-Straßenkarte + Google-Maps-Routenlinks + Mobile Scroll-Schutz -->
+        <div class="rounded-2xl bg-slate-50 border border-slate-200 p-3.5 sm:p-4 space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h4 class="text-sm font-extrabold text-slate-900">🗺️ Interaktive Straßenroute &amp; Google-Maps-Navigation</h4>
               <p id="map-preview-label" class="text-xs text-slate-500 mt-0.5">Wähle eine Teilstrecke zum Hervorheben auf der Karte oder öffne die Route in Google Maps.</p>
             </div>
-            <a id="google-maps-full-route-btn" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition">
+            <a id="google-maps-full-route-btn" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="w-full sm:w-auto text-center px-3.5 py-2.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shadow-sm transition">
               🗺️ Gesamtroute in Google Maps öffnen ↗
             </a>
           </div>
           <div id="route-leg-pills" class="flex flex-wrap gap-2"></div>
           <div class="w-full h-72 sm:h-80 rounded-xl overflow-hidden border border-slate-300 bg-slate-200 relative">
             <div id="leaflet-map" class="w-full h-full"></div>
+            <button type="button" id="btn-map-scroll-lock" onclick="toggleMapScrollLock()" class="md:hidden absolute bottom-2.5 left-2.5 z-[400] px-3 py-1.5 rounded-xl bg-slate-900/85 text-white text-[11px] font-bold shadow-lg border border-slate-700 backdrop-blur-sm">
+              🔒 Karte gesperrt (tippen zum Bewegen)
+            </button>
           </div>
-          <div class="flex flex-wrap items-center gap-4 text-[11px] text-slate-500 pt-0.5">
+          <div class="flex flex-wrap items-center gap-3 sm:gap-4 text-[11px] text-slate-500 pt-0.5">
             <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-600 inline-block"></span> Ankunftsflughafen</span>
             <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-indigo-600 inline-block"></span> Urlaubsetappen (1–3)</span>
             <span class="inline-flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-600 inline-block"></span> Abflughafen</span>
@@ -2999,14 +3155,14 @@
   </main>
 
   <!-- Modal: Erweiterter Modus (Datengrundlage anpassen) -->
-  <div id="modal-expert" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
-    <div class="bg-white rounded-2xl max-w-xl w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+  <div id="modal-expert" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-4 sm:p-5 shadow-xl space-y-4 max-h-[88vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
         <div>
-          <h3 class="text-sm font-black text-slate-900">⚙️ Erweiterter Modus – Datengrundlage anpassen</h3>
+          <h3 class="text-sm font-black text-slate-900">⚙️ Erweiterter Modus – Datengrundlage</h3>
           <p class="text-[11px] text-slate-500 mt-0.5">Standard sind eure realen Sachsen-Erfahrungswerte. Hier können alle Rechenannahmen frei skaliert werden.</p>
         </div>
-        <button type="button" onclick="closeExpertModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        <button type="button" onclick="closeExpertModal()" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 text-2xl font-bold">&times;</button>
       </div>
 
       <div class="space-y-4 text-xs">
@@ -3107,10 +3263,10 @@
       </div>
 
       <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-100">
-        <button type="button" onclick="resetExpertDefaults()" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">
-          ↺ Sachsen-Standard wiederherstellen
+        <button type="button" onclick="resetExpertDefaults()" class="px-3 py-2 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">
+          ↺ Sachsen-Standard
         </button>
-        <button type="button" onclick="closeExpertModal()" class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">
+        <button type="button" onclick="closeExpertModal()" class="px-4 py-2 sm:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">
           Fertig
         </button>
       </div>
@@ -3118,46 +3274,46 @@
   </div>
 
   <!-- Modal: Bestehendes Ziel & Etappen bearbeiten -->
-  <div id="modal-edit-dest" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
-    <div class="bg-white rounded-2xl max-w-xl w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+  <div id="modal-edit-dest" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-xl w-full p-4 sm:p-5 shadow-xl space-y-4 max-h-[88vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
         <div>
           <h3 class="text-sm font-black text-slate-900">✏️ Preise &amp; Etappen bearbeiten</h3>
           <p id="edit-dest-header-name" class="text-xs font-bold text-indigo-600 mt-0.5">–</p>
         </div>
-        <button type="button" onclick="closeEditDestModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        <button type="button" onclick="closeEditDestModal()" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 text-2xl font-bold">&times;</button>
       </div>
 
       <div class="space-y-4 text-xs">
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
           <div>
             <label for="edit-dest-flight" class="font-bold text-slate-600 block mb-1">Flug p.P. LEJ (€)</label>
-            <input type="number" id="edit-dest-flight" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold" />
+            <input type="number" id="edit-dest-flight" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 font-bold" />
           </div>
           <div>
             <label for="edit-dest-car" class="font-bold text-slate-600 block mb-1">Mietwagen / Tag (€)</label>
-            <input type="number" id="edit-dest-car" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold" />
+            <input type="number" id="edit-dest-car" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 font-bold" />
           </div>
           <div>
             <label for="edit-dest-hotel" class="font-bold text-slate-600 block mb-1">Unterkunft / Nacht (€)</label>
-            <input type="number" id="edit-dest-hotel" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 font-bold" />
+            <input type="number" id="edit-dest-hotel" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 font-bold" />
           </div>
           <div>
             <label for="edit-dest-km" class="font-bold text-slate-600 block mb-1">Auto-Distanz (km)</label>
-            <input type="number" id="edit-dest-km" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+            <input type="number" id="edit-dest-km" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300" />
           </div>
           <div>
             <label for="edit-dest-hours" class="font-bold text-slate-600 block mb-1">Fahrzeit (Std.)</label>
-            <input type="number" step="0.5" id="edit-dest-hours" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+            <input type="number" step="0.5" id="edit-dest-hours" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300" />
           </div>
           <div class="grid grid-cols-2 gap-1.5">
             <div>
               <label for="edit-dest-temp-air" class="font-bold text-slate-600 block mb-1">Luft °C</label>
-              <input type="number" id="edit-dest-temp-air" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              <input type="number" id="edit-dest-temp-air" class="w-full px-2 py-2 sm:py-1.5 rounded-lg border border-slate-300" />
             </div>
             <div>
               <label for="edit-dest-temp-water" class="font-bold text-slate-600 block mb-1">Wasser °C</label>
-              <input type="number" id="edit-dest-temp-water" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+              <input type="number" id="edit-dest-temp-water" class="w-full px-2 py-2 sm:py-1.5 rounded-lg border border-slate-300" />
             </div>
           </div>
         </div>
@@ -3168,7 +3324,7 @@
               <span class="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">Etappen &amp; Nächte</span>
               <div id="edit-stages-sum" class="text-[11px] text-slate-500">–</div>
             </div>
-            <button type="button" onclick="addEditStage()" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold border border-indigo-200 text-[11px]">
+            <button type="button" onclick="addEditStage()" class="px-2.5 py-1.5 sm:py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold border border-indigo-200 text-[11px]">
               + Etappe hinzufügen
             </button>
           </div>
@@ -3177,42 +3333,42 @@
       </div>
 
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-        <button type="button" onclick="closeEditDestModal()" class="px-3.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Abbrechen</button>
-        <button type="button" onclick="saveEditDestModal()" class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Änderungen speichern</button>
+        <button type="button" onclick="closeEditDestModal()" class="px-3.5 py-2 sm:py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Abbrechen</button>
+        <button type="button" onclick="saveEditDestModal()" class="px-4 py-2 sm:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Änderungen speichern</button>
       </div>
     </div>
   </div>
 
   <!-- Modal: Neues Ziel ergänzen -->
-  <div id="modal-add" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
-    <div class="bg-white rounded-2xl max-w-lg w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+  <div id="modal-add" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-4 sm:p-5 shadow-xl space-y-4 max-h-[88vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
         <h3 class="text-sm font-black text-slate-900">+ Eigenes Land / Reiseziel ergänzen</h3>
-        <button type="button" onclick="closeAddModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        <button type="button" onclick="closeAddModal()" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 text-2xl font-bold">&times;</button>
       </div>
       <div class="space-y-3 text-xs">
         <div>
           <label for="add-query" class="font-bold text-slate-700 block mb-1">Wunschziel oder Land</label>
-          <input type="text" id="add-query" oninput="handleIdeaAutocomplete(this.value)" placeholder="z. B. Färöer, Island, Korsika, Azoren, Kroatien..." class="w-full px-3 py-2 rounded-xl border border-slate-300 font-semibold" />
+          <input type="text" id="add-query" oninput="handleIdeaAutocomplete(this.value)" placeholder="z. B. Färöer, Island, Korsika, Azoren, Kroatien..." class="w-full px-3 py-2.5 sm:py-2 rounded-xl border border-slate-300 font-semibold" />
           <div id="idea-autocomplete-list" class="flex flex-wrap gap-1.5 mt-2"></div>
         </div>
         <div id="idea-auto-preview" class="p-3 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-950"></div>
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label for="add-name" class="font-bold text-slate-600 block mb-1">Name</label>
-            <input type="text" id="add-name" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+            <input type="text" id="add-name" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300" />
           </div>
           <div>
             <label for="add-country" class="font-bold text-slate-600 block mb-1">Ländercode</label>
-            <input type="text" id="add-country" maxlength="3" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 uppercase" />
+            <input type="text" id="add-country" maxlength="3" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 uppercase" />
           </div>
           <div>
             <label for="add-iata" class="font-bold text-slate-600 block mb-1">Flughafen (IATA)</label>
-            <input type="text" id="add-iata" maxlength="3" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 uppercase" />
+            <input type="text" id="add-iata" maxlength="3" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 uppercase" />
           </div>
           <div>
             <label for="add-mood" class="font-bold text-slate-600 block mb-1">Klimatyp</label>
-            <select id="add-mood" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white">
+            <select id="add-mood" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white">
               <option value="warm_beach">Warm &amp; Badebuchten</option>
               <option value="atlantic_active">Atlantik &amp; Aktiv</option>
               <option value="nordic_nature">Nordisch &amp; Natur</option>
@@ -3220,46 +3376,46 @@
           </div>
           <div>
             <label for="add-flight" class="font-bold text-slate-600 block mb-1">Flug p.P. (€)</label>
-            <input type="number" id="add-flight" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+            <input type="number" id="add-flight" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300" />
           </div>
           <div>
             <label for="add-car" class="font-bold text-slate-600 block mb-1">Mietwagen / Tag (€)</label>
-            <input type="number" id="add-car" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+            <input type="number" id="add-car" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300" />
           </div>
           <div>
             <label for="add-hotel" class="font-bold text-slate-600 block mb-1">Hotel / Nacht (€)</label>
-            <input type="number" id="add-hotel" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+            <input type="number" id="add-hotel" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300" />
           </div>
           <div>
             <label for="add-km" class="font-bold text-slate-600 block mb-1">Distanz ab LEJ (km)</label>
-            <input type="number" id="add-km" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
+            <input type="number" id="add-km" class="w-full px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300" />
           </div>
         </div>
       </div>
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-        <button type="button" onclick="closeAddModal()" class="px-3.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Abbrechen</button>
-        <button type="button" id="btn-submit-add-dest" onclick="submitAddDestination()" class="px-4 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Ziel hinzufügen</button>
+        <button type="button" onclick="closeAddModal()" class="px-3.5 py-2 sm:py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Abbrechen</button>
+        <button type="button" id="btn-submit-add-dest" onclick="submitAddDestination()" class="px-4 py-2 sm:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Ziel hinzufügen</button>
       </div>
     </div>
   </div>
 
   <!-- Modal: Ferien Sachsen -->
-  <div id="modal-ferien" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+  <div id="modal-ferien" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-4 sm:p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
         <h3 class="text-sm font-black text-slate-900">Schulferien Sachsen – Schnellwahl</h3>
-        <button type="button" onclick="toggleFerienModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        <button type="button" onclick="toggleFerienModal()" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 text-2xl font-bold">&times;</button>
       </div>
       <div class="space-y-2 text-xs">
-        <button type="button" onclick="applyHolidayPreset('2027-07-12', 12, 'Sommerferien Sachsen 2027')" class="w-full p-3 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 text-left flex justify-between items-center font-bold">
+        <button type="button" onclick="applyHolidayPreset('2027-07-12', 12, 'Sommerferien Sachsen 2027')" class="w-full p-3.5 sm:p-3 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 text-left flex justify-between items-center font-bold">
           <span>Sommerferien 2027 (Start 12.07.)</span>
           <span class="text-indigo-600">12 Tage</span>
         </button>
-        <button type="button" onclick="applyHolidayPreset('2027-10-11', 10, 'Herbstferien Sachsen 2027')" class="w-full p-3 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 text-left flex justify-between items-center font-bold">
+        <button type="button" onclick="applyHolidayPreset('2027-10-11', 10, 'Herbstferien Sachsen 2027')" class="w-full p-3.5 sm:p-3 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 text-left flex justify-between items-center font-bold">
           <span>Herbstferien 2027 (Start 11.10.)</span>
           <span class="text-indigo-600">10 Tage</span>
         </button>
-        <button type="button" onclick="applyHolidayPreset('2028-07-24', 14, 'Sommerferien Sachsen 2028')" class="w-full p-3 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 text-left flex justify-between items-center font-bold">
+        <button type="button" onclick="applyHolidayPreset('2028-07-24', 14, 'Sommerferien Sachsen 2028')" class="w-full p-3.5 sm:p-3 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 text-left flex justify-between items-center font-bold">
           <span>Sommerferien 2028 (Start 24.07.)</span>
           <span class="text-indigo-600">14 Tage</span>
         </button>
@@ -3268,16 +3424,16 @@
   </div>
 
   <!-- Modal: Backup -->
-  <div id="modal-backup" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-5 shadow-xl space-y-4">
+  <div id="modal-backup" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-4 sm:p-5 shadow-xl space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
         <h3 class="text-sm font-black text-slate-900">Backup &amp; Export</h3>
-        <button type="button" onclick="closeBackupModal()" class="text-slate-400 hover:text-slate-700 text-xl font-bold">&times;</button>
+        <button type="button" onclick="closeBackupModal()" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 text-2xl font-bold">&times;</button>
       </div>
       <div class="flex flex-wrap gap-2 text-xs">
-        <button type="button" onclick="exportJSON()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold">JSON exportieren</button>
-        <button type="button" onclick="exportCSV()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">CSV exportieren</button>
-        <label class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold cursor-pointer">
+        <button type="button" onclick="exportJSON()" class="px-3.5 py-2.5 sm:py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold">JSON exportieren</button>
+        <button type="button" onclick="exportCSV()" class="px-3.5 py-2.5 sm:py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold">CSV exportieren</button>
+        <label class="px-3.5 py-2.5 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold cursor-pointer">
           JSON importieren
           <input type="file" accept=".json,application/json" onchange="importJSON(event)" class="hidden" />
         </label>
@@ -3285,16 +3441,16 @@
     </div>
   </div>
 
-  <!-- Mitscrollendes Info-Dock (Desktop: kompakte Floating-Karte unten rechts / Mobil: schlanke Bottom-Bar) -->
-  <aside id="floating-dock" class="fixed bottom-3 left-3 right-3 lg:left-auto lg:right-5 lg:bottom-5 lg:w-80 z-40 bg-white/95 backdrop-blur-md border border-indigo-200 shadow-xl rounded-2xl overflow-hidden">
+  <!-- Mitscrollendes Info-Dock (Desktop: kompakte Floating-Karte unten rechts / Mobil: schlanke Bottom-Bar mit iPhone-Safe-Area) -->
+  <aside id="floating-dock" class="fixed safe-dock left-3 right-3 lg:left-auto lg:right-5 lg:bottom-5 lg:w-80 z-40 bg-white/95 backdrop-blur-md border border-indigo-200 shadow-xl rounded-2xl overflow-hidden">
     <div class="px-3.5 py-2 bg-slate-900 text-white flex items-center justify-between gap-2">
       <div class="min-w-0">
         <div id="dock-dest-name" class="text-xs font-black truncate">–</div>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <span id="dock-total-price" class="text-sm font-black text-amber-300">0 €</span>
-        <button type="button" id="floating-dock-toggle-btn" onclick="toggleFloatingDock()" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200 transition">
-          ▼ Einklappen
+        <button type="button" id="floating-dock-toggle-btn" onclick="toggleFloatingDock()" class="px-2.5 py-1 sm:px-2 sm:py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200 transition">
+          ▼ Zu
         </button>
       </div>
     </div>
@@ -3304,13 +3460,13 @@
         <span id="dock-per-person" class="font-extrabold text-indigo-600 shrink-0">–</span>
       </div>
       <div class="grid grid-cols-3 gap-1.5">
-        <a id="dock-btn-flights" href="https://www.google.com/travel/flights" target="_blank" rel="noopener noreferrer" class="py-1.5 text-center rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-[11px] transition">
+        <a id="dock-btn-flights" href="https://www.google.com/travel/flights" target="_blank" rel="noopener noreferrer" class="py-2 sm:py-1.5 text-center rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-[11px] transition">
           ✈️ Flüge
         </a>
-        <a href="https://mietwagen.check24.de/mietwagen-am-flughafen" target="_blank" rel="noopener noreferrer" class="py-1.5 text-center rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] transition">
+        <a href="https://mietwagen.check24.de/mietwagen-am-flughafen" target="_blank" rel="noopener noreferrer" class="py-2 sm:py-1.5 text-center rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] transition">
           🚗 Check24
         </a>
-        <a id="dock-btn-route" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="py-1.5 text-center rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px] transition">
+        <a id="dock-btn-route" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="py-2 sm:py-1.5 text-center rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px] transition">
           🗺️ Route
         </a>
       </div>
