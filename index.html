@@ -132,7 +132,13 @@
       PDL: 'https://mietwagen.check24.de/mietwagen/portugal/ponta-delgada',
       FNC: 'https://mietwagen.check24.de/mietwagen-am-flughafen/flughafen-funchal',
       SPU: 'https://mietwagen.check24.de/mietwagen-am-flughafen/flughafen-split',
-      RIX: 'https://mietwagen.check24.de/mietwagen-am-flughafen/flughafen-riga'
+      RIX: 'https://mietwagen.check24.de/mietwagen-am-flughafen/flughafen-riga',
+      DUB: 'https://mietwagen.check24.de/mietwagen-am-flughafen/flughafen-dublin',
+      SNN: 'https://mietwagen.check24.de/mietwagen/irland/shannon',
+      OLB: 'https://mietwagen.check24.de/mietwagen-am-flughafen/flughafen-olbia',
+      CAG: 'https://mietwagen.check24.de/mietwagen-am-flughafen/flughafen-cagliari',
+      HER: 'https://mietwagen.check24.de/mietwagen-am-flughafen/flughafen-heraklion',
+      CHQ: 'https://mietwagen.check24.de/mietwagen/griechenland/chania'
     };
 
     function getCheck24UrlForIata(iata) {
@@ -237,7 +243,10 @@
       GOT: [57.6628, 12.2798], CPH: [55.6180, 12.6560],
       FAE: [62.0636, -7.2772], KEF: [63.9850, -22.6056],
       PDL: [37.7412, -25.6979], FNC: [32.6979, -16.7745],
-      SPU: [43.5389, 16.2980], RIX: [56.9236, 23.9711]
+      SPU: [43.5389, 16.2980], RIX: [56.9236, 23.9711],
+      DUB: [53.4213, -6.2701], SNN: [52.7020, -8.9248],
+      OLB: [40.8987, 9.5176], CAG: [39.2515, 9.0543],
+      HER: [35.3397, 25.1803], CHQ: [35.5317, 24.1497]
     };
 
     const HOLIDAY_PRESETS_BY_STATE = {
@@ -350,15 +359,21 @@
 
     const IDEA_KNOWLEDGE_BASE = [
       {
+        id: 'faroer_pool',
         keywords: ['färöer', 'faroer', 'faroe', 'torshavn', 'vagar'],
         country: 'FO',
         name: 'Färöer-Inseln (Nordatlantik)',
         mood: 'nordic_nature',
         tag: 'Nordatlantik & Klippen',
         subtitle: 'Vágar, Tórshavn & Papageientaucher-Felsen',
+        desc: 'Dramatische Steilküsten, Grasdach-Dörfer und kurze Wege über Unterseetunnel.',
         bannerSvg: 'fjord',
         iata: 'FAE',
         airportName: 'Vágar Airport (FAE)',
+        returnIata: 'FAE',
+        returnAirportName: 'Vágar Airport (FAE)',
+        arrivalOptions: [{ iata: 'FAE', name: 'Vágar Airport (FAE)' }],
+        oneWayCarFee: 0,
         driveKm: 1750,
         driveHours: 25.0,
         baseFlightPerPerson: 385,
@@ -373,15 +388,21 @@
         ]
       },
       {
+        id: 'island_pool',
         keywords: ['island', 'iceland', 'reykjavik', 'keflavik'],
         country: 'IS',
         name: 'Island (Südküste & Golden Circle)',
         mood: 'nordic_nature',
         tag: 'Geysire & Gletscher',
         subtitle: 'Reykjavík, Vík & schwarze Vulkanstrände',
+        desc: 'Geysire, riesige Wasserfälle, Gletscherlagunen und warme Natur-Pools entlang der Südküste.',
         bannerSvg: 'fjord',
         iata: 'KEF',
         airportName: 'Keflavík Airport (KEF)',
+        returnIata: 'KEF',
+        returnAirportName: 'Keflavík Airport (KEF)',
+        arrivalOptions: [{ iata: 'KEF', name: 'Keflavík Airport (KEF)' }],
+        oneWayCarFee: 0,
         driveKm: 2450,
         driveHours: 36.0,
         baseFlightPerPerson: 395,
@@ -396,15 +417,53 @@
         ]
       },
       {
+        id: 'irland_pool',
+        keywords: ['irland', 'ireland', 'dublin', 'galway', 'kerry', 'wild atlantic'],
+        country: 'IE',
+        name: 'Irland (Wild Atlantic Way)',
+        mood: 'atlantic_active',
+        tag: 'Klippen & Pubs',
+        subtitle: 'Dublin, Cliffs of Moher & Ring of Kerry',
+        desc: 'Grüne Küstenstraßen, spektakuläre Klippen, Schlösser und gemütliche Hafenstädte am Atlantik.',
+        bannerSvg: 'coastal',
+        iata: 'DUB',
+        airportName: 'Dublin Airport (DUB)',
+        returnIata: 'DUB',
+        returnAirportName: 'Dublin Airport (DUB)',
+        arrivalOptions: [
+          { iata: 'DUB', name: 'Dublin Airport (DUB)' },
+          { iata: 'SNN', name: 'Shannon Airport (SNN)' }
+        ],
+        oneWayCarFee: 0,
+        driveKm: 1520,
+        driveHours: 18.5,
+        baseFlightPerPerson: 295,
+        carPerDay: 62,
+        hotelPerNight: 210,
+        tempAir: 20,
+        tempWater: 16,
+        stages: [
+          { name: 'Dublin & Wicklow Mountains', nights: 3, lat: 53.349, lon: -6.260, routeStops: 'Klosterruine Glendalough & Küstenbahn' },
+          { name: 'Galway & Cliffs of Moher', nights: 4, lat: 53.270, lon: -9.056, routeStops: 'Steilklippen & Connemara-Nationalpark' },
+          { name: 'Killarney & Ring of Kerry', nights: 5, lat: 52.059, lon: -9.504, routeStops: 'Dingle-Halbinsel & Muckross House' }
+        ]
+      },
+      {
+        id: 'azoren_pool',
         keywords: ['azoren', 'azores', 'sao miguel', 'ponta delgada'],
         country: 'PT',
         name: 'Azoren (São Miguel)',
         mood: 'atlantic_active',
         tag: 'Kraterseen & Wale',
         subtitle: 'Ponta Delgada, Sete Cidades & heiße Quellen',
+        desc: 'Grüne Vulkaninsel mitten im Atlantik mit Kraterseen, Walbeobachtung und Thermalbädern.',
         bannerSvg: 'mountain',
         iata: 'PDL',
         airportName: 'Ponta Delgada (PDL)',
+        returnIata: 'PDL',
+        returnAirportName: 'Ponta Delgada (PDL)',
+        arrivalOptions: [{ iata: 'PDL', name: 'Ponta Delgada (PDL)' }],
+        oneWayCarFee: 0,
         driveKm: 3450,
         driveHours: 42.0,
         baseFlightPerPerson: 390,
@@ -419,15 +478,21 @@
         ]
       },
       {
+        id: 'madeira_pool',
         keywords: ['madeira', 'funchal'],
         country: 'PT',
         name: 'Madeira (Blumeninsel)',
         mood: 'atlantic_active',
         tag: 'Levadas & Lavapools',
         subtitle: 'Funchal, Porto Moniz & Steilküsten',
+        desc: 'Ganzjährig mildes Atlantikklima, spektakuläre Levada-Wanderungen und natürliche Meerwasser-Lavapools.',
         bannerSvg: 'ocean',
         iata: 'FNC',
         airportName: 'Funchal Airport (FNC)',
+        returnIata: 'FNC',
+        returnAirportName: 'Funchal Airport (FNC)',
+        arrivalOptions: [{ iata: 'FNC', name: 'Funchal Airport (FNC)' }],
+        oneWayCarFee: 0,
         driveKm: 3150,
         driveHours: 38.0,
         baseFlightPerPerson: 355,
@@ -442,15 +507,21 @@
         ]
       },
       {
+        id: 'kroatien_pool',
         keywords: ['kroatien', 'croatia', 'dalmatien', 'split', 'dubrovnik', 'zadar'],
         country: 'HR',
         name: 'Kroatien (Dalmatien & Inseln)',
         mood: 'warm_beach',
         tag: 'Adria & Inseln',
         subtitle: 'Zadar, Split, Insel Brač & Krka-Wasserfälle',
+        desc: 'Glasklare Adria-Buchten, Insel-Hopping vor Split und die berühmten Krka-Wasserfälle.',
         bannerSvg: 'mediterranean',
         iata: 'SPU',
         airportName: 'Split Airport (SPU)',
+        returnIata: 'SPU',
+        returnAirportName: 'Split Airport (SPU)',
+        arrivalOptions: [{ iata: 'SPU', name: 'Split Airport (SPU)' }],
+        oneWayCarFee: 0,
         driveKm: 1250,
         driveHours: 13.0,
         baseFlightPerPerson: 305,
@@ -465,15 +536,85 @@
         ]
       },
       {
+        id: 'sardinien_pool',
+        keywords: ['sardinien', 'sardinia', 'olbia', 'cagliari', 'alghero'],
+        country: 'IT',
+        name: 'Sardinien (Buchten & Granit)',
+        mood: 'warm_beach',
+        tag: 'Karibik Europas',
+        subtitle: 'Olbia, La Maddalena & Golf von Orosei',
+        desc: 'Türkisblaue Traumbuchten, Bootstouren im Maddalena-Archipel und entspannte italienische Küche.',
+        bannerSvg: 'ocean',
+        iata: 'OLB',
+        airportName: 'Olbia Airport (OLB)',
+        returnIata: 'OLB',
+        returnAirportName: 'Olbia Airport (OLB)',
+        arrivalOptions: [
+          { iata: 'OLB', name: 'Olbia Airport (OLB)' },
+          { iata: 'CAG', name: 'Cagliari Airport (CAG)' }
+        ],
+        oneWayCarFee: 0,
+        driveKm: 1380,
+        driveHours: 16.5,
+        baseFlightPerPerson: 315,
+        carPerDay: 60,
+        hotelPerNight: 210,
+        tempAir: 30,
+        tempWater: 25,
+        stages: [
+          { name: 'Palau & La Maddalena', nights: 4, lat: 41.180, lon: 9.383, routeStops: 'Insel-Bootstour & Granitbuchten' },
+          { name: 'Cala Gonone (Golf von Orosei)', nights: 4, lat: 40.283, lon: 9.634, routeStops: 'Cala Luna & Tropfsteinhöhle' },
+          { name: 'Alghero & Nordwestküste', nights: 4, lat: 40.557, lon: 8.319, routeStops: 'Strand La Pelosa & Altstadtmauer' }
+        ]
+      },
+      {
+        id: 'kreta_pool',
+        keywords: ['kreta', 'crete', 'heraklion', 'chania', 'griechenland'],
+        country: 'GR',
+        name: 'Kreta (Strände & Schluchten)',
+        mood: 'warm_beach',
+        tag: 'Sonne & Tavernen',
+        subtitle: 'Chania, Lagune von Balos & Südküste',
+        desc: 'Sonnensicherer Mittelmeer-Klassiker mit rosa Sandstränden, Schluchtenwanderungen und Familien-Tavernen.',
+        bannerSvg: 'mediterranean',
+        iata: 'CHQ',
+        airportName: 'Chania Airport (CHQ)',
+        returnIata: 'CHQ',
+        returnAirportName: 'Chania Airport (CHQ)',
+        arrivalOptions: [
+          { iata: 'CHQ', name: 'Chania Airport (CHQ)' },
+          { iata: 'HER', name: 'Heraklion Airport (HER)' }
+        ],
+        oneWayCarFee: 0,
+        driveKm: 2350,
+        driveHours: 27.0,
+        baseFlightPerPerson: 330,
+        carPerDay: 48,
+        hotelPerNight: 185,
+        tempAir: 31,
+        tempWater: 25,
+        stages: [
+          { name: 'Chania & Westküste', nights: 4, lat: 35.513, lon: 24.018, routeStops: 'Lagune von Balos & Strand Elafonissi' },
+          { name: 'Rethymno & Südküste (Plakias)', nights: 4, lat: 35.190, lon: 24.393, routeStops: 'Palmenstrand Preveli & Schluchten' },
+          { name: 'Agios Nikolaos & Elounda', nights: 4, lat: 35.191, lon: 25.715, routeStops: 'Insel Spinalonga & Mirabello-Bucht' }
+        ]
+      },
+      {
+        id: 'baltikum_pool',
         keywords: ['baltikum', 'estland', 'lettland', 'litauen', 'riga', 'tallinn'],
         country: 'LV',
         name: 'Baltikum (Riga & Tallinn)',
         mood: 'nordic_nature',
         tag: 'Ostsee-Geheimtipp',
         subtitle: 'Riga, Jūrmala-Dünen & mittelalterliches Tallinn',
+        desc: 'Endlose weiße Ostseestrände, mittelalterliche Hansestädte und entspanntes Preisniveau.',
         bannerSvg: 'coastal',
         iata: 'RIX',
         airportName: 'Riga Airport (RIX)',
+        returnIata: 'RIX',
+        returnAirportName: 'Riga Airport (RIX)',
+        arrivalOptions: [{ iata: 'RIX', name: 'Riga Airport (RIX)' }],
+        oneWayCarFee: 0,
         driveKm: 1280,
         driveHours: 14.5,
         baseFlightPerPerson: 275,
@@ -1387,6 +1528,56 @@
       return list;
     }
 
+    function getSuggestionPool() {
+      const combined = [...RADAR_IDEAS, ...IDEA_KNOWLEDGE_BASE];
+      const seen = new Set();
+      return combined.filter(item => {
+        const key = item.id || item.name;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
+
+    function isIdeaInDestinations(idea) {
+      return destinations.some(d =>
+        d.id === idea.id ||
+        (d.iata && idea.iata && d.iata === idea.iata && d.name.toLowerCase() === idea.name.toLowerCase())
+      );
+    }
+
+    function getSmartFillSuggestions(activeFiltered) {
+      const mVal = document.getElementById('filter-mood')?.value || 'all';
+      const sVal = document.getElementById('filter-sort')?.value || 'default';
+      const isFiltered = mVal !== 'all' || (state.budgetLimitEnabled && state.budgetStrictFilter);
+      const targetMin = isFiltered ? 4 : 3;
+
+      if (activeFiltered.length >= targetMin) return [];
+
+      let candidates = getSuggestionPool().filter(idea => !isIdeaInDestinations(idea));
+      if (mVal !== 'all') {
+        candidates = candidates.filter(idea => (idea.mood || 'atlantic_active') === mVal);
+      }
+
+      if (state.budgetLimitEnabled && state.budgetStrictFilter) {
+        const withinBudget = candidates.filter(idea => calculateDestCost(idea).totalCashA <= state.budgetMax);
+        candidates = withinBudget.length > 0
+          ? withinBudget
+          : candidates.sort((a, b) => calculateDestCost(a).totalCashA - calculateDestCost(b).totalCashA);
+      }
+
+      if (sVal === 'price-asc') {
+        candidates.sort((a, b) => calculateDestCost(a).totalCashA - calculateDestCost(b).totalCashA);
+      } else if (sVal === 'price-desc') {
+        candidates.sort((a, b) => calculateDestCost(b).totalCashA - calculateDestCost(a).totalCashA);
+      } else if (sVal === 'drive-asc') {
+        candidates.sort((a, b) => a.driveKm - b.driveKm);
+      }
+
+      const needed = Math.max(0, targetMin - activeFiltered.length);
+      return candidates.slice(0, needed);
+    }
+
     // INTERAKTIVER BUDGET-COACH
     function renderBudgetCoach() {
       const box = document.getElementById('budget-coach-box');
@@ -1561,7 +1752,13 @@
       grid.innerHTML = '';
 
       const filtered = getFilteredDestinations();
-      setElText('dest-count', filtered.length + (filtered.length === 1 ? ' Ziel' : ' Ziele'));
+      const smartSuggestions = getSmartFillSuggestions(filtered);
+
+      if (smartSuggestions.length > 0) {
+        setElText('dest-count', `${filtered.length} aktiv + ${smartSuggestions.length} Vorschläge`);
+      } else {
+        setElText('dest-count', filtered.length + (filtered.length === 1 ? ' Ziel' : ' Ziele'));
+      }
 
       filtered.forEach(dest => {
         const calc = calculateDestCost(dest);
@@ -1654,6 +1851,89 @@
         grid.appendChild(card);
       });
 
+      // Smart-Auffüllung: passende Vorschläge direkt im Vergleich anzeigen, wenn < 3-4 Ziele passen
+      smartSuggestions.forEach(idea => {
+        const calc = calculateDestCost(idea);
+        const perPersonPerDay = Math.round(calc.totalCashA / Math.max(1, calc.totalPersons * calc.days));
+        const depDate = addDaysToDateStr(state.departDate, calc.depOff);
+        const retDate = addDaysToDateStr(state.departDate, state.durationDays - 1 + calc.retOff);
+        const cardFlightsUrl = buildGoogleFlightsUrl(state.originAirport, idea.iata, depDate, retDate, idea.returnIata);
+
+        let budgetBadgeHtml = '';
+        if (state.budgetLimitEnabled) {
+          const diff = Math.round(state.budgetMax - calc.totalCashA);
+          if (diff >= 0) {
+            budgetBadgeHtml = `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-extrabold">✓ ${formatEur(diff)} Puffer</span>`;
+          } else {
+            budgetBadgeHtml = `<span class="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-extrabold">+${formatEur(Math.abs(diff))} über Budget</span>`;
+          }
+        }
+
+        const recBadgeHtml = calc.recommendAuto
+          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold">🚗 AUTO EMPF.</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-extrabold">✈️ FLUG EMPF.</span>`;
+
+        const card = document.createElement('div');
+        card.className = 'bg-white rounded-2xl border-2 border-dashed border-indigo-300 hover:border-indigo-500 hover:shadow-md transition cursor-pointer overflow-hidden flex flex-col justify-between relative group';
+        card.onclick = () => adoptPoolIdea(idea.id);
+
+        card.innerHTML = `
+          <div>
+            <!-- WARMES PAPERCUT SVG BANNER -->
+            <div class="h-24 w-full overflow-hidden border-b border-indigo-100 opacity-95">
+              ${getPapercutSvg(idea.bannerSvg)}
+            </div>
+
+            <!-- CARD BODY -->
+            <div class="p-4 space-y-3">
+              <div class="space-y-1">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-extrabold uppercase">✨ Passender Vorschlag</span>
+                  ${recBadgeHtml}
+                  ${budgetBadgeHtml}
+                </div>
+                <h3 class="font-black text-base tracking-tight text-slate-900 pt-0.5">${idea.name}</h3>
+                <p class="text-[11px] text-slate-500 font-medium">
+                  🛫 ${idea.airportName || idea.iata}${calc.isOpenJaw ? ' / ' + idea.returnIata : ' Hin & Rück'} • 🌡️ ${idea.tempAir}°C (Wasser ${idea.tempWater}°C)
+                </p>
+              </div>
+
+              <!-- HELLE PREIS-BOX -->
+              <div class="p-3 rounded-xl bg-indigo-50/50 border border-indigo-100 flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Gesamt (${calc.totalPersons} Pers.)</div>
+                  <div class="text-xl font-black text-indigo-700 leading-tight">${formatEur(calc.totalCashA)}</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs font-extrabold text-slate-800">${perPersonPerDay} € / Pers. / Tag</div>
+                  <div class="text-[11px] text-slate-500">${idea.driveKm.toLocaleString('de-DE')} km Auto</div>
+                </div>
+              </div>
+
+              <!-- 2x2 KOSTENAUFSCHLÜSSELUNG -->
+              <div class="grid grid-cols-2 gap-x-4 gap-y-1 text-[11px]">
+                <div class="flex justify-between text-slate-500"><span>Flüge + Zug:</span><strong class="text-slate-800">${formatEur(calc.baseFlightTotal)}</strong></div>
+                <div class="flex justify-between text-slate-500"><span>Mietwagen:</span><strong class="text-slate-800">${formatEur(calc.carCost)}</strong></div>
+                <div class="flex justify-between text-slate-500"><span>Unterkünfte:</span><strong class="text-slate-800">${formatEur(calc.hotelTotal)}</strong></div>
+                <div class="flex justify-between text-slate-500"><span>Verpfl. + Bar:</span><strong class="text-slate-800">${formatEur(calc.foodTotal + state.cashBuffer)}</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- CARD FOOTER -->
+          <div class="px-4 py-2.5 bg-indigo-50/70 border-t border-indigo-100 flex items-center justify-between gap-2 text-xs">
+            <a href="${cardFlightsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-2 py-1 rounded-lg bg-white hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-[11px] transition">
+              ✈️ Flüge ↗
+            </a>
+            <button type="button" onclick="event.stopPropagation(); adoptPoolIdea('${idea.id}')" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-extrabold text-[11px] shadow-sm transition">
+              + Übernehmen &amp; planen
+            </button>
+          </div>
+        `;
+
+        grid.appendChild(card);
+      });
+
       const addCard = document.createElement('div');
       addCard.onclick = () => openAddModal();
       addCard.className = 'rounded-2xl border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/40 transition cursor-pointer p-6 flex flex-col items-center justify-center text-center min-h-[260px] group';
@@ -1689,11 +1969,33 @@
       if (!grid) return;
       grid.innerHTML = '';
 
+      const mVal = document.getElementById('filter-mood')?.value || 'all';
+      const moodLabels = {
+        all: 'Kuratierte Vorschläge mit einem Klick in den Vergleich übernehmen.',
+        warm_beach: 'Passende Inspiration für ☀️ Warm & Badebuchten.',
+        atlantic_active: 'Passende Inspiration für 🌊 Atlantik & Aktiv.',
+        nordic_nature: 'Passende Inspiration für 🏔️ Nordisch & Natur.'
+      };
+      setElText('radar-subtitle', moodLabels[mVal] || moodLabels.all);
+
       const radarDepDate = state.departDate;
       const radarRetDate = addDaysToDateStr(state.departDate, state.durationDays - 1);
 
-      RADAR_IDEAS.forEach(idea => {
-        const alreadyAdded = destinations.some(d => d.id === idea.id);
+      const activeFiltered = getFilteredDestinations();
+      const shownInGridIds = new Set(getSmartFillSuggestions(activeFiltered).map(i => i.id));
+
+      let pool = getSuggestionPool();
+      if (mVal !== 'all') {
+        pool = pool.filter(i => (i.mood || 'atlantic_active') === mVal);
+      }
+
+      // Zuerst noch nicht im Vergleich & nicht bereits oben als Smart-Vorschlag angezeigt
+      const fresh = pool.filter(i => !isIdeaInDestinations(i) && !shownInGridIds.has(i.id));
+      const fallback = pool.filter(i => !fresh.includes(i));
+      const displayIdeas = [...fresh, ...fallback].slice(0, 3);
+
+      displayIdeas.forEach(idea => {
+        const alreadyAdded = isIdeaInDestinations(idea);
         const calc = calculateDestCost(idea);
         const radarFlightsUrl = buildGoogleFlightsUrl(state.originAirport, idea.iata, radarDepDate, radarRetDate, idea.returnIata);
 
@@ -1705,7 +2007,7 @@
               <span class="font-extrabold text-xs text-indigo-950">${idea.name}</span>
               <span class="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-bold text-[10px]">${idea.iata}</span>
             </div>
-            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${idea.desc}</p>
+            <p class="text-xs text-slate-600 mt-1.5 leading-relaxed">${idea.desc || idea.subtitle}</p>
           </div>
 
           <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -1714,7 +2016,7 @@
               <a href="${radarFlightsUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">
                 ✈️ Flüge ↗
               </a>
-              <button type="button" onclick="adoptRadarIdea('${idea.id}')" ${alreadyAdded ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg ${alreadyAdded ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-indigo-600 hover:bg-indigo-500 text-white'} font-bold text-[11px] transition">
+              <button type="button" onclick="adoptPoolIdea('${idea.id}')" ${alreadyAdded ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg ${alreadyAdded ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-indigo-600 hover:bg-indigo-500 text-white'} font-bold text-[11px] transition">
                 ${alreadyAdded ? '✓ Im Vergleich' : '+ Übernehmen'}
               </button>
             </div>
@@ -1724,10 +2026,14 @@
       });
     }
 
-    function adoptRadarIdea(ideaId) {
-      const idea = RADAR_IDEAS.find(i => i.id === ideaId);
-      if (!idea || destinations.some(d => d.id === ideaId)) return;
+    function adoptPoolIdea(ideaId) {
+      const idea = getSuggestionPool().find(i => i.id === ideaId);
+      if (!idea || isIdeaInDestinations(idea)) return;
       const copy = JSON.parse(JSON.stringify(idea));
+      copy.returnIata = copy.returnIata || copy.iata;
+      copy.returnAirportName = copy.returnAirportName || copy.airportName || `${copy.iata} Airport`;
+      copy.arrivalOptions = copy.arrivalOptions || [{ iata: copy.iata, name: copy.airportName || `${copy.iata} Airport` }];
+      copy.oneWayCarFee = copy.oneWayCarFee || 0;
       destinations.push(copy);
       state.selectedDestId = copy.id;
       activeMapLegIndex = -1;
@@ -1735,6 +2041,10 @@
       renderAll();
       showToast(`"${copy.name}" wurde in deinen Vergleich übernommen!`, 'success');
       document.getElementById('detail-section')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function adoptRadarIdea(ideaId) {
+      adoptPoolIdea(ideaId);
     }
 
     function selectDestination(id) {
@@ -2601,6 +2911,7 @@
 
     function applyFilters() {
       renderDestinationsGrid();
+      renderRadarSection();
     }
 
     // BESTEHENDES ZIEL & ETAPPEN BEARBEITEN
@@ -3216,7 +3527,7 @@
     <section class="bg-indigo-50/70 rounded-2xl border border-indigo-200 p-4 sm:p-5 space-y-3">
       <div>
         <h2 class="text-xs font-extrabold uppercase tracking-wider text-indigo-900">Ideen-Radar &amp; Inspiration</h2>
-        <p class="text-xs text-indigo-700">Kuratierte Vorschläge mit einem Klick in den Vergleich übernehmen.</p>
+        <p id="radar-subtitle" class="text-xs text-indigo-700">Kuratierte Vorschläge mit einem Klick in den Vergleich übernehmen.</p>
       </div>
       <div id="radar-cards-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
     </section>
