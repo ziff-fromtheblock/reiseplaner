@@ -139,6 +139,23 @@
       return CHECK24_AIRPORT_URLS[(iata || '').toUpperCase()] || 'https://mietwagen.check24.de/mietwagen-am-flughafen';
     }
 
+    function buildGoogleFlightsUrl(originIata, destIata, depDate, retDate) {
+      const g = getGroupInfo();
+      const paxParts = [];
+      paxParts.push(g.adults === 1 ? '1 adult' : `${g.adults} adults`);
+      if (g.kids > 0) {
+        paxParts.push(g.kids === 1 ? '1 child' : `${g.kids} children`);
+      }
+      const paxStr = paxParts.join(' ');
+      let query = `Flights from ${originIata} to ${destIata}`;
+      if (depDate) {
+        query += ` on ${depDate}`;
+        if (retDate) query += ` returning ${retDate}`;
+      }
+      query += ` ${paxStr}`;
+      return `https://www.google.com/travel/flights?q=${encodeURIComponent(query)}&curr=EUR`;
+    }
+
     const AIRPORT_COORDS = {
       BES: [48.4479, -4.4185], NTE: [47.1532, -1.6107], RNS: [48.0695, -1.7348],
       LIS: [38.7742, -9.1342], FAO: [37.0144, -7.9659], OPO: [41.2481, -8.6814],
@@ -1480,6 +1497,9 @@
         const calc = calculateDestCost(dest);
         const isSelected = dest.id === state.selectedDestId;
         const perPersonPerDay = Math.round(calc.totalCashA / Math.max(1, calc.totalPersons * calc.days));
+        const depDate = addDaysToDateStr(state.departDate, calc.depOff);
+        const retDate = addDaysToDateStr(state.departDate, state.durationDays - 1 + calc.retOff);
+        const cardFlightsUrl = buildGoogleFlightsUrl(state.originAirport, dest.iata, depDate, retDate);
 
         let budgetBadgeHtml = '';
         if (state.budgetLimitEnabled) {
@@ -1553,7 +1573,7 @@
           <div class="px-4 py-2.5 bg-slate-50/80 border-t border-slate-100 flex items-center justify-between gap-2 text-xs">
             <span class="text-[11px] font-semibold text-slate-500">${calc.carDays} Mietwagentage vor Ort</span>
             <div class="flex items-center gap-2">
-              <a href="https://www.google.com/travel/flights?q=Flights%20from%20${state.originAirport}%20to%20${dest.iata}%20on%20${addDaysToDateStr(state.departDate, calc.depOff)}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-[11px] transition">
+              <a href="${cardFlightsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="px-2 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-[11px] transition">
                 ✈️ Flüge ↗
               </a>
               ${isSelected ? '<span class="text-indigo-600 font-extrabold text-[11px]">● Aktiv</span>' : '<span class="text-indigo-600 font-bold text-[11px]">Details &amp; Karte →</span>'}
@@ -1599,9 +1619,13 @@
       if (!grid) return;
       grid.innerHTML = '';
 
+      const radarDepDate = state.departDate;
+      const radarRetDate = addDaysToDateStr(state.departDate, state.durationDays - 1);
+
       RADAR_IDEAS.forEach(idea => {
         const alreadyAdded = destinations.some(d => d.id === idea.id);
         const calc = calculateDestCost(idea);
+        const radarFlightsUrl = buildGoogleFlightsUrl(state.originAirport, idea.iata, radarDepDate, radarRetDate);
 
         const card = document.createElement('div');
         card.className = 'bg-white rounded-xl p-4 border border-indigo-100 shadow-sm flex flex-col justify-between space-y-3';
@@ -1617,7 +1641,7 @@
           <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
             <span class="text-slate-500 font-semibold">Richtwert: <strong class="text-slate-900">${formatEur(calc.totalCashA)}</strong></span>
             <div class="flex items-center space-x-1.5">
-              <a href="https://www.google.com/travel/flights?q=Flights%20from%20${state.originAirport}%20to%20${idea.iata}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">
+              <a href="${radarFlightsUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">
                 ✈️ Flüge ↗
               </a>
               <button type="button" onclick="adoptRadarIdea('${idea.id}')" ${alreadyAdded ? 'disabled' : ''} class="px-3 py-1.5 rounded-lg ${alreadyAdded ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-indigo-600 hover:bg-indigo-500 text-white'} font-bold text-[11px] transition">
@@ -1658,7 +1682,7 @@
       const calc = calculateDestCost(dest);
       const actualDepDate = addDaysToDateStr(state.departDate, calc.depOff);
       const actualRetDate = addDaysToDateStr(state.departDate, state.durationDays - 1 + calc.retOff);
-      const flightsUrl = `https://www.google.com/travel/flights?q=Flights%20from%20${calc.originCode}%20to%20${dest.iata}%20on%20${actualDepDate}%20return%20${actualRetDate}`;
+      const flightsUrl = buildGoogleFlightsUrl(calc.originCode, dest.iata, actualDepDate, actualRetDate);
 
       setElText('kpi-total-cost', formatEur(calc.totalCashA));
       setElText('kpi-per-person', Math.round(calc.totalCashA / Math.max(1, calc.totalPersons)) + ' €/P.');
@@ -1707,16 +1731,47 @@
       const returnDate = actualRetDate;
       const pickupAirport = dest.airportName || `${dest.iata} Airport`;
       const returnAirport = calc.isOpenJaw ? (dest.returnAirportName || `${dest.returnIata} Airport`) : pickupAirport;
+      const iataCode = (dest.iata || '').toUpperCase();
 
       return {
+        iataCode,
+        hasDirectAirport: Boolean(CHECK24_AIRPORT_URLS[iataCode]),
         pickupDate,
         returnDate,
         carDays: calc.carDays,
         pickupAirport,
         returnAirport,
         isOpenJaw: calc.isOpenJaw,
-        check24Url: getCheck24UrlForIata(dest.iata)
+        check24Url: getCheck24UrlForIata(iataCode)
       };
+    }
+
+    function syncCheck24Buttons(dest, info) {
+      const iata = info.iataCode;
+      const tooltip = info.hasDirectAirport
+        ? `Check24 Mietwagen direkt für ${info.pickupAirport} öffnen`
+        : `Check24 Mietwagen-Übersicht öffnen (Abholort ${info.pickupAirport} manuell wählen)`;
+
+      const btn1 = document.getElementById('btn-check24-step1');
+      if (btn1) {
+        btn1.href = info.check24Url;
+        btn1.title = tooltip;
+        btn1.textContent = iata ? `🚗 Check24 (${iata}) ↗` : '🚗 Check24 ↗';
+      }
+
+      const btn2 = document.getElementById('btn-check24-step2');
+      if (btn2) {
+        btn2.href = info.check24Url;
+        btn2.title = tooltip;
+        btn2.textContent = iata ? `🚗 Mietwagen bei Check24 (${iata}) prüfen ↗` : '🚗 Mietwagen bei Check24 prüfen ↗';
+      }
+
+      const dockBtn = document.getElementById('dock-btn-check24');
+      if (dockBtn) {
+        dockBtn.href = info.check24Url;
+        dockBtn.title = tooltip;
+        dockBtn.textContent = iata ? `🚗 C24 (${iata})` : '🚗 Check24';
+      }
     }
 
     function renderCheck24Box(dest, calc) {
@@ -1726,10 +1781,7 @@
         ? `Abholung: ${info.pickupAirport} • Rückgabe: ${info.returnAirport} (Gabelflug)`
         : `Abholung & Rückgabe: ${info.pickupAirport}`);
 
-      ['btn-check24-step1', 'btn-check24-step2', 'dock-btn-check24'].forEach(btnId => {
-        const el = document.getElementById(btnId);
-        if (el) el.href = info.check24Url;
-      });
+      syncCheck24Buttons(dest, info);
     }
 
     function toggleFloatingDock() {
@@ -1759,8 +1811,7 @@
 
       const fBtn = document.getElementById('dock-btn-flights');
       if (fBtn) fBtn.href = flightsUrl;
-      const cBtn = document.getElementById('dock-btn-check24');
-      if (cBtn) cBtn.href = getCheck24UrlForIata(dest.iata);
+      syncCheck24Buttons(dest, getCheck24BookingDetails(dest, calc));
     }
 
     function rebuildAirportDropdowns(dest) {
@@ -2381,6 +2432,7 @@
       Object.values(ORIGIN_AIRPORTS).forEach(ap => {
         const apCalc = calculateDestCost(dest, ap.code);
         const isCurrent = ap.code === activeCode;
+        const apFlightsUrl = buildGoogleFlightsUrl(ap.code, dest.iata, actualDepDate, actualRetDate);
 
         const card = document.createElement('div');
         card.onclick = () => selectOriginAirport(ap.code);
@@ -2413,7 +2465,7 @@
             </p>
           </div>
 
-          <a href="https://www.google.com/travel/flights?q=Flights%20from%20${ap.code}%20to%20${dest.iata}%20on%20${actualDepDate}%20return%20${actualRetDate}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="w-full py-1.5 text-center bg-slate-100 hover:bg-slate-200 rounded-lg font-bold text-[11px] text-slate-700 block">
+          <a href="${apFlightsUrl}" target="_blank" rel="noopener noreferrer" onclick="event.stopPropagation()" class="w-full py-1.5 text-center bg-slate-100 hover:bg-slate-200 rounded-lg font-bold text-[11px] text-slate-700 block">
             ✈️ Flights ↗
           </a>
         `;
