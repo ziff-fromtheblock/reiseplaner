@@ -3,13 +3,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <title>Familien-Reiseplaner & Kosten-Simulator – Sachsen Edition</title>
+  <title>TripPilot – Reise- & Kosten-Simulator</title>
 
   <!-- iOS / PWA Vollbild & App-Meta-Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Reiseplaner">
+  <meta name="apple-mobile-web-app-title" content="TripPilot">
   <meta name="theme-color" content="#0f172a">
   <link id="pwa-apple-touch-icon" rel="apple-touch-icon" sizes="180x180" href="">
   <link id="pwa-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%234f46e5'/%3E%3Ccircle cx='126' cy='54' r='22' fill='%23fde047'/%3E%3Cpath d='M0 132 Q45 92 92 118 T180 108 L180 180 L0 180 Z' fill='%2338bdf8'/%3E%3Cpath d='M0 148 Q55 124 110 146 T180 138 L180 180 L0 180 Z' fill='%230284c7'/%3E%3Ctext x='90' y='96' text-anchor='middle' font-size='56'%3E%E2%9C%88%EF%B8%8F%3C/text%3E%3C/svg%3E">
@@ -111,6 +111,34 @@
       van: { label: 'Familien-Van / 7-Sitzer', examples: 'z. B. VW Touran, Renault Espace' }
     };
 
+    // Reisestil / Komfort-Niveau (skaliert Unterkunft, Mietwagen & Verpflegung realistisch)
+    const TRAVEL_STYLES = {
+      budget: {
+        label: 'Clever / Budget',
+        icon: '⛺',
+        hotelFactor: 0.70,
+        carFactor: 0.75,
+        foodFactor: 0.75,
+        desc: 'Einfachere FeWo/Bungalow (-30 %), Kompaktwagen (-25 %), mehr Selbstverpflegung (-25 %)'
+      },
+      standard: {
+        label: 'Familie / Standard',
+        icon: '🏡',
+        hotelFactor: 1.00,
+        carFactor: 1.00,
+        foodFactor: 1.00,
+        desc: 'Eure realen Sachsen-Erfahrungswerte (100 % Basis)'
+      },
+      comfort: {
+        label: 'Komfort / Premium',
+        icon: '✨',
+        hotelFactor: 1.25,
+        carFactor: 1.25,
+        foodFactor: 1.25,
+        desc: 'Gehobene Unterkünfte, SUV & öfter Restaurant (+25 %)'
+      }
+    };
+
     // Koordinaten-Nachschlagetabelle für Ziel- und Gabelflughäfen
     const AIRPORT_COORDS = {
       LJU: [46.2237, 14.4576],
@@ -143,12 +171,97 @@
       RIX: [56.9236, 23.9711]
     };
 
+    // Schulferien-Schnellwahl für alle 16 Bundesländer (2027/2028)
+    const HOLIDAY_PRESETS_BY_STATE = {
+      BW: { name: 'Baden-Württemberg', presets: [
+        { date: '2027-07-29', days: 14, label: 'Sommerferien 2027 (Start 29.07.)' },
+        { date: '2027-11-01', days: 7,  label: 'Herbstferien 2027 (Start 01.11.)' },
+        { date: '2028-07-27', days: 14, label: 'Sommerferien 2028 (Start 27.07.)' }
+      ]},
+      BY: { name: 'Bayern', presets: [
+        { date: '2027-08-02', days: 14, label: 'Sommerferien 2027 (Start 02.08.)' },
+        { date: '2027-11-01', days: 7,  label: 'Herbstferien 2027 (Start 01.11.)' },
+        { date: '2028-07-31', days: 14, label: 'Sommerferien 2028 (Start 31.07.)' }
+      ]},
+      BE: { name: 'Berlin', presets: [
+        { date: '2027-07-01', days: 12, label: 'Sommerferien 2027 (Start 01.07.)' },
+        { date: '2027-10-11', days: 10, label: 'Herbstferien 2027 (Start 11.10.)' },
+        { date: '2028-07-13', days: 14, label: 'Sommerferien 2028 (Start 13.07.)' }
+      ]},
+      BB: { name: 'Brandenburg', presets: [
+        { date: '2027-07-01', days: 12, label: 'Sommerferien 2027 (Start 01.07.)' },
+        { date: '2027-10-11', days: 10, label: 'Herbstferien 2027 (Start 11.10.)' },
+        { date: '2028-07-13', days: 14, label: 'Sommerferien 2028 (Start 13.07.)' }
+      ]},
+      HB: { name: 'Bremen', presets: [
+        { date: '2027-07-08', days: 12, label: 'Sommerferien 2027 (Start 08.07.)' },
+        { date: '2027-10-18', days: 10, label: 'Herbstferien 2027 (Start 18.10.)' },
+        { date: '2028-07-20', days: 14, label: 'Sommerferien 2028 (Start 20.07.)' }
+      ]},
+      HH: { name: 'Hamburg', presets: [
+        { date: '2027-07-01', days: 12, label: 'Sommerferien 2027 (Start 01.07.)' },
+        { date: '2027-10-11', days: 10, label: 'Herbstferien 2027 (Start 11.10.)' },
+        { date: '2028-07-13', days: 14, label: 'Sommerferien 2028 (Start 13.07.)' }
+      ]},
+      HE: { name: 'Hessen', presets: [
+        { date: '2027-06-28', days: 12, label: 'Sommerferien 2027 (Start 28.06.)' },
+        { date: '2027-10-04', days: 10, label: 'Herbstferien 2027 (Start 04.10.)' },
+        { date: '2028-07-03', days: 14, label: 'Sommerferien 2028 (Start 03.07.)' }
+      ]},
+      MV: { name: 'Mecklenburg-Vorpommern', presets: [
+        { date: '2027-07-05', days: 12, label: 'Sommerferien 2027 (Start 05.07.)' },
+        { date: '2027-10-18', days: 10, label: 'Herbstferien 2027 (Start 18.10.)' },
+        { date: '2028-07-17', days: 14, label: 'Sommerferien 2028 (Start 17.07.)' }
+      ]},
+      NI: { name: 'Niedersachsen', presets: [
+        { date: '2027-07-08', days: 12, label: 'Sommerferien 2027 (Start 08.07.)' },
+        { date: '2027-10-18', days: 10, label: 'Herbstferien 2027 (Start 18.10.)' },
+        { date: '2028-07-20', days: 14, label: 'Sommerferien 2028 (Start 20.07.)' }
+      ]},
+      NW: { name: 'Nordrhein-Westfalen', presets: [
+        { date: '2027-07-19', days: 12, label: 'Sommerferien 2027 (Start 19.07.)' },
+        { date: '2027-10-25', days: 10, label: 'Herbstferien 2027 (Start 25.10.)' },
+        { date: '2028-07-10', days: 14, label: 'Sommerferien 2028 (Start 10.07.)' }
+      ]},
+      RP: { name: 'Rheinland-Pfalz', presets: [
+        { date: '2027-06-28', days: 12, label: 'Sommerferien 2027 (Start 28.06.)' },
+        { date: '2027-10-04', days: 10, label: 'Herbstferien 2027 (Start 04.10.)' },
+        { date: '2028-07-03', days: 14, label: 'Sommerferien 2028 (Start 03.07.)' }
+      ]},
+      SL: { name: 'Saarland', presets: [
+        { date: '2027-06-28', days: 12, label: 'Sommerferien 2027 (Start 28.06.)' },
+        { date: '2027-10-04', days: 10, label: 'Herbstferien 2027 (Start 04.10.)' },
+        { date: '2028-07-03', days: 14, label: 'Sommerferien 2028 (Start 03.07.)' }
+      ]},
+      SN: { name: 'Sachsen', presets: [
+        { date: '2027-07-12', days: 12, label: 'Sommerferien 2027 (Start 12.07.)' },
+        { date: '2027-10-11', days: 10, label: 'Herbstferien 2027 (Start 11.10.)' },
+        { date: '2028-07-24', days: 14, label: 'Sommerferien 2028 (Start 24.07.)' }
+      ]},
+      ST: { name: 'Sachsen-Anhalt', presets: [
+        { date: '2027-07-12', days: 12, label: 'Sommerferien 2027 (Start 12.07.)' },
+        { date: '2027-10-18', days: 10, label: 'Herbstferien 2027 (Start 18.10.)' },
+        { date: '2028-07-24', days: 14, label: 'Sommerferien 2028 (Start 24.07.)' }
+      ]},
+      SH: { name: 'Schleswig-Holstein', presets: [
+        { date: '2027-07-05', days: 12, label: 'Sommerferien 2027 (Start 05.07.)' },
+        { date: '2027-10-11', days: 10, label: 'Herbstferien 2027 (Start 11.10.)' },
+        { date: '2028-07-17', days: 14, label: 'Sommerferien 2028 (Start 17.07.)' }
+      ]},
+      TH: { name: 'Thüringen', presets: [
+        { date: '2027-07-12', days: 12, label: 'Sommerferien 2027 (Start 12.07.)' },
+        { date: '2027-10-11', days: 10, label: 'Herbstferien 2027 (Start 11.10.)' },
+        { date: '2028-07-24', days: 14, label: 'Sommerferien 2028 (Start 24.07.)' }
+      ]}
+    };
+
     let state = {
       selectedDestId: 'bretagne',
       groupKey: '2_2',
       adults: 2,
       kids: 2,
       departDate: '2027-07-12',
+      holidayState: 'SN',
       originAirport: 'LEJ',
       railAndFlyIncluded: false,
       lejBonus: 200,
@@ -158,6 +271,10 @@
       carOffsetEnabled: true,
       carOffsetDays: 2,
       carCategory: 'suv_mid',
+      travelStyle: 'standard',
+      budgetLimitEnabled: false,
+      budgetLimit: 5500,
+      budgetOnlyFitting: false,
       dockCollapsed: false,
       lockEarliestStart: false,
       selectedMatrixCell: { depOff: 0, retOff: 0 },
@@ -667,8 +784,8 @@
           if (appleIcon) appleIcon.href = pngUrl;
 
           const manifestObj = {
-            name: 'Familien-Reiseplaner Sachsen',
-            short_name: 'Reiseplaner',
+            name: 'TripPilot – Reise- & Kosten-Simulator',
+            short_name: 'TripPilot',
             start_url: '.',
             display: 'standalone',
             background_color: '#f8fafc',
@@ -779,11 +896,17 @@
       setElChecked('check-car-offset', state.carOffsetEnabled);
       setElValue('slider-car-offset', state.carOffsetDays);
       setElValue('select-car-category', state.carCategory || 'suv_mid');
+      setElValue('select-holiday-state', state.holidayState || 'SN');
+      setElChecked('check-budget-limit', state.budgetLimitEnabled);
+      setElValue('slider-budget-limit', state.budgetLimit || 5500);
+      setElChecked('check-budget-only-fitting', state.budgetOnlyFitting);
       setElChecked('check-lock-start', state.lockEarliestStart);
 
+      updateTravelStyleUI();
       updateSliderLabels();
       updateExpertBadge();
       applyDockCollapsedUI();
+      renderHolidayPresets();
     }
 
     function saveState() {
@@ -799,6 +922,7 @@
       state.adults = 2;
       state.kids = 2;
       state.departDate = '2027-07-12';
+      state.holidayState = 'SN';
       state.originAirport = 'LEJ';
       state.railAndFlyIncluded = false;
       state.lejBonus = 200;
@@ -808,6 +932,10 @@
       state.carOffsetEnabled = true;
       state.carOffsetDays = 2;
       state.carCategory = 'suv_mid';
+      state.travelStyle = 'standard';
+      state.budgetLimitEnabled = false;
+      state.budgetLimit = 5500;
+      state.budgetOnlyFitting = false;
       state.dockCollapsed = false;
       state.lockEarliestStart = false;
       state.selectedDestId = 'bretagne';
@@ -820,6 +948,9 @@
       setElValue('select-origin-airport', state.originAirport);
       setElChecked('check-rail-fly', false);
       setElChecked('check-car-offset', true);
+      setElChecked('check-budget-limit', false);
+      setElValue('slider-budget-limit', state.budgetLimit);
+      setElChecked('check-budget-only-fitting', false);
       setElChecked('check-lock-start', false);
       setElValue('slider-lej-bonus', state.lejBonus);
       setElValue('slider-duration', state.durationDays);
@@ -827,38 +958,40 @@
       setElValue('slider-cash-buffer', state.cashBuffer);
       setElValue('slider-car-offset', state.carOffsetDays);
       setElValue('select-car-category', state.carCategory);
+      setElValue('select-holiday-state', state.holidayState);
+      updateTravelStyleUI();
       updateSliderLabels();
       updateExpertBadge();
       applyDockCollapsedUI();
+      renderHolidayPresets();
       saveState();
       renderAll();
       showToast('Standardziele und Ausgangswerte wurden wiederhergestellt.', 'info');
     }
 
-    function getExpert() {
-      return { ...DEFAULT_EXPERT, ...(state.expert || {}) };
-    }
-
-    function getGroupInfo() {
-      const adults = Math.max(1, parseInt(state.adults ?? 2, 10) || 1);
-      const kids = Math.max(0, parseInt(state.kids ?? 0, 10) || 0);
-      const exp = getExpert();
-      const rawFoodWeight = (adults * exp.foodAdultWeight) + (kids * exp.foodKidWeight);
-      const multiplier = Math.max(0.35, Math.round(rawFoodWeight * 100) / 100);
-      const key = `${adults}_${kids}`;
-      const preset = GROUPS[key];
-      const label = preset ? preset.label : `${adults} Erw${kids > 0 ? ' + ' + kids + (kids === 1 ? ' Kind' : ' Kinder') : ''}`;
-      return { adults, kids, total: adults + kids, multiplier, label };
-    }
-
     function syncGroupControls() {
-      const adults = Math.max(1, parseInt(state.adults ?? 2, 10) || 1);
-      const kids = Math.max(0, parseInt(state.kids ?? 0, 10) || 0);
-      const key = `${adults}_${kids}`;
-      state.groupKey = GROUPS[key] ? key : 'custom';
+      const adults = Math.max(1, parseInt(state.adults, 10) || 1);
+      const kids = Math.max(0, parseInt(state.kids, 10) || 0);
+      state.adults = adults;
+      state.kids = kids;
+      const presetKey = `${adults}_${kids}`;
+      state.groupKey = GROUPS[presetKey] ? presetKey : 'custom';
       setElValue('group-select', state.groupKey);
       setElText('val-adults-count', String(adults));
       setElText('val-kids-count', String(kids));
+    }
+
+    function getGroupInfo() {
+      const adults = Math.max(1, parseInt(state.adults, 10) || 1);
+      const kids = Math.max(0, parseInt(state.kids, 10) || 0);
+      const total = adults + kids;
+      const exp = getExpert();
+      const multiplier = Math.max(0.25, (adults * exp.foodAdultWeight) + (kids * exp.foodKidWeight));
+      const preset = GROUPS[`${adults}_${kids}`];
+      const label = preset
+        ? preset.label
+        : `${adults} Erw${kids > 0 ? ' + ' + kids + (kids === 1 ? ' Kind' : ' Kinder') : ''}`;
+      return { adults, kids, total, multiplier, label };
     }
 
     function updateGroup(val) {
@@ -866,17 +999,17 @@
         state.adults = GROUPS[val].adults;
         state.kids = GROUPS[val].kids;
         state.groupKey = val;
-        syncGroupControls();
-        saveState();
-        renderAll();
       }
+      syncGroupControls();
+      saveState();
+      renderAll();
     }
 
-    function adjustPersons(type, delta) {
-      if (type === 'adults') {
-        state.adults = Math.min(8, Math.max(1, (state.adults || 2) + delta));
-      } else {
-        state.kids = Math.min(8, Math.max(0, (state.kids || 0) + delta));
+    function adjustPersons(field, delta) {
+      if (field === 'adults') {
+        state.adults = Math.min(8, Math.max(1, (parseInt(state.adults, 10) || 1) + delta));
+      } else if (field === 'kids') {
+        state.kids = Math.min(8, Math.max(0, (parseInt(state.kids, 10) || 0) + delta));
       }
       syncGroupControls();
       saveState();
@@ -935,7 +1068,7 @@
       } else if (key === 'departDate') {
         state.departDate = val || '2027-07-12';
       } else if (key === 'originAirport') {
-        state.originAirport = val || 'LEJ';
+        state.originAirport = ORIGIN_AIRPORTS[val] ? val : 'LEJ';
       } else if (typeof state[key] === 'boolean') {
         state[key] = Boolean(val);
       } else {
@@ -944,72 +1077,6 @@
       updateSliderLabels();
       saveState();
       renderAll();
-    }
-
-    function updateSliderLabels() {
-      setElText('val-depart-weekday', formatDateWithWeekday(state.departDate));
-      setElText('val-lej-bonus', state.lejBonus + ' €');
-      setElText('val-duration', state.durationDays + ' Tage');
-      setElText('val-daily-food', state.dailyFood + ' €');
-      setElText('val-cash-buffer', state.cashBuffer + ' €');
-      setElText('val-car-offset', state.carOffsetDays + 'T');
-
-      const wrap = document.getElementById('car-offset-days-wrap');
-      if (wrap) {
-        if (state.carOffsetEnabled) wrap.classList.remove('opacity-40', 'pointer-events-none');
-        else wrap.classList.add('opacity-40', 'pointer-events-none');
-      }
-    }
-
-    // =========================================================================
-    // ERWEITERTER MODUS (DATENGRUNDLAGE ANPASSEN)
-    // =========================================================================
-    function isExpertModified() {
-      const exp = getExpert();
-      return Object.keys(DEFAULT_EXPERT).some(k => Math.abs((exp[k] ?? 0) - DEFAULT_EXPERT[k]) > 0.001);
-    }
-
-    function updateExpertBadge() {
-      const badge = document.getElementById('expert-modified-dot');
-      if (!badge) return;
-      if (isExpertModified()) badge.classList.remove('hidden');
-      else badge.classList.add('hidden');
-    }
-
-    function syncExpertModalInputs() {
-      const exp = getExpert();
-      setElValue('exp-fuel-l', exp.fuelLPer100);
-      setElText('val-exp-fuel-l', exp.fuelLPer100.toFixed(1) + ' l');
-
-      setElValue('exp-fuel-price', exp.fuelPriceEur);
-      setElText('val-exp-fuel-price', exp.fuelPriceEur.toFixed(2) + ' €');
-
-      setElValue('exp-car-wear', exp.carWearPerKm);
-      setElText('val-exp-car-wear', exp.carWearPerKm.toFixed(2) + ' €/km');
-
-      setElValue('exp-enroute-hotel', exp.enRouteHotelPerNight);
-      setElText('val-exp-enroute-hotel', Math.round(exp.enRouteHotelPerNight) + ' €');
-
-      setElValue('exp-toll-short', exp.tollShort);
-      setElText('val-exp-toll-short', Math.round(exp.tollShort) + ' €');
-
-      setElValue('exp-toll-long', exp.tollLong);
-      setElText('val-exp-toll-long', Math.round(exp.tollLong) + ' €');
-
-      setElValue('exp-wknd-surcharge', exp.weekendFlightSurcharge);
-      setElText('val-exp-wknd-surcharge', '+' + Math.round(exp.weekendFlightSurcharge) + ' €');
-
-      setElValue('exp-midweek-discount', exp.midweekFlightDiscount);
-      setElText('val-exp-midweek-discount', '-' + Math.round(exp.midweekFlightDiscount) + ' €');
-
-      setElValue('exp-kid-flight', Math.round(exp.kidFlightFactor * 100));
-      setElText('val-exp-kid-flight', Math.round(exp.kidFlightFactor * 100) + ' %');
-
-      setElValue('exp-food-adult', Math.round(exp.foodAdultWeight * 100));
-      setElText('val-exp-food-adult', Math.round(exp.foodAdultWeight * 100) + ' %');
-
-      setElValue('exp-food-kid', Math.round(exp.foodKidWeight * 100));
-      setElText('val-exp-food-kid', Math.round(exp.foodKidWeight * 100) + ' %');
     }
 
     function openExpertModal() {
@@ -1023,15 +1090,50 @@
       if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
     }
 
-    function updateExpertParam(key, rawVal, isPercent = false) {
+    function syncExpertModalInputs() {
+      const exp = getExpert();
+      setElValue('exp-fuel-l', exp.fuelLPer100);
+      setElText('val-exp-fuel-l', `${exp.fuelLPer100} l`);
+      setElValue('exp-fuel-price', exp.fuelPriceEur);
+      setElText('val-exp-fuel-price', `${exp.fuelPriceEur.toFixed(2)} €`);
+      setElValue('exp-car-wear', exp.carWearPerKm);
+      setElText('val-exp-car-wear', `${exp.carWearPerKm.toFixed(2)} €/km`);
+      setElValue('exp-enroute-hotel', exp.enRouteHotelPerNight);
+      setElText('val-exp-enroute-hotel', `${exp.enRouteHotelPerNight} €`);
+      setElValue('exp-toll-short', exp.tollShort);
+      setElText('val-exp-toll-short', `${exp.tollShort} €`);
+      setElValue('exp-toll-long', exp.tollLong);
+      setElText('val-exp-toll-long', `${exp.tollLong} €`);
+      setElValue('exp-wknd-surcharge', exp.weekendFlightSurcharge);
+      setElText('val-exp-wknd-surcharge', `+${exp.weekendFlightSurcharge} €`);
+      setElValue('exp-midweek-discount', exp.midweekFlightDiscount);
+      setElText('val-exp-midweek-discount', `-${exp.midweekFlightDiscount} €`);
+      setElValue('exp-kid-flight', Math.round(exp.kidFlightFactor * 100));
+      setElText('val-exp-kid-flight', `${Math.round(exp.kidFlightFactor * 100)} %`);
+      setElValue('exp-food-adult', Math.round(exp.foodAdultWeight * 100));
+      setElText('val-exp-food-adult', `${Math.round(exp.foodAdultWeight * 100)} %`);
+      setElValue('exp-food-kid', Math.round(exp.foodKidWeight * 100));
+      setElText('val-exp-food-kid', `${Math.round(exp.foodKidWeight * 100)} %`);
+    }
+
+    function updateExpertParam(key, val, isPercent = false) {
       if (!state.expert) state.expert = { ...DEFAULT_EXPERT };
-      const num = parseFloat(rawVal);
+      const num = parseFloat(val);
       if (isNaN(num)) return;
-      state.expert[key] = isPercent ? (num / 100) : num;
+      state.expert[key] = isPercent ? num / 100 : num;
       syncExpertModalInputs();
       updateExpertBadge();
       saveState();
       renderAll();
+    }
+
+    function updateExpertBadge() {
+      const dot = document.getElementById('expert-modified-dot');
+      if (!dot) return;
+      const exp = getExpert();
+      const isModified = Object.keys(DEFAULT_EXPERT).some(k => Math.abs((exp[k] ?? 0) - DEFAULT_EXPERT[k]) > 0.0001);
+      if (isModified) dot.classList.remove('hidden');
+      else dot.classList.add('hidden');
     }
 
     function resetExpertDefaults() {
@@ -1040,7 +1142,78 @@
       updateExpertBadge();
       saveState();
       renderAll();
-      showToast('Datengrundlage auf Sachsen-Standard zurückgesetzt.', 'info');
+      showToast('Datengrundlage auf Standardwerte zurückgesetzt.', 'info');
+    }
+
+    function getExpert() {
+      return { ...DEFAULT_EXPERT, ...(state.expert || {}) };
+    }
+
+    function getTravelStyleInfo(overrideKey = null) {
+      const key = overrideKey || state.travelStyle || 'standard';
+      return TRAVEL_STYLES[key] || TRAVEL_STYLES.standard;
+    }
+
+    function setTravelStyle(styleKey) {
+      if (!TRAVEL_STYLES[styleKey]) return;
+      state.travelStyle = styleKey;
+      updateTravelStyleUI();
+      saveState();
+      renderAll();
+      showToast(`Reisestil auf „${TRAVEL_STYLES[styleKey].label}“ umgestellt.`, 'info');
+    }
+
+    function updateTravelStyleUI() {
+      const current = state.travelStyle || 'standard';
+      const info = getTravelStyleInfo(current);
+      setElText('val-travel-style-desc', info.desc);
+
+      ['budget', 'standard', 'comfort'].forEach(k => {
+        const btn = document.getElementById(`btn-style-${k}`);
+        if (!btn) return;
+        if (k === current) {
+          btn.className = 'flex-1 px-2.5 py-2 sm:py-1.5 rounded-lg bg-indigo-600 text-white font-extrabold text-xs shadow-sm transition';
+        } else {
+          btn.className = 'flex-1 px-2.5 py-2 sm:py-1.5 rounded-lg bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200 font-bold text-xs transition';
+        }
+      });
+    }
+
+    function updateBudgetControl(key, val) {
+      if (key === 'budgetLimitEnabled' || key === 'budgetOnlyFitting') {
+        state[key] = Boolean(val);
+      } else if (key === 'budgetLimit') {
+        state.budgetLimit = Math.max(1500, parseFloat(val) || 5500);
+        if (!state.budgetLimitEnabled) {
+          state.budgetLimitEnabled = true;
+          setElChecked('check-budget-limit', true);
+        }
+      }
+      updateSliderLabels();
+      saveState();
+      renderAll();
+    }
+
+    function updateSliderLabels() {
+      setElText('val-depart-weekday', formatDateWithWeekday(state.departDate));
+      setElText('val-lej-bonus', state.lejBonus + ' €');
+      setElText('val-duration', state.durationDays + ' Tage');
+      setElText('val-daily-food', state.dailyFood + ' €');
+      setElText('val-cash-buffer', state.cashBuffer + ' €');
+      setElText('val-car-offset', state.carOffsetDays + 'T');
+      setElText('val-budget-limit', state.budgetLimitEnabled ? formatEur(state.budgetLimit) : 'Kein Limit');
+
+      const wrap = document.getElementById('car-offset-days-wrap');
+      if (wrap) {
+        if (state.carOffsetEnabled) wrap.classList.remove('opacity-40', 'pointer-events-none');
+        else wrap.classList.add('opacity-40', 'pointer-events-none');
+      }
+
+      const bWrap = document.getElementById('budget-controls-wrap');
+      if (bWrap) {
+        if (state.budgetLimitEnabled) bWrap.classList.remove('opacity-50');
+        else bWrap.classList.add('opacity-50');
+      }
     }
 
     function getMatrixPriceDiff(depOff, retOff) {
@@ -1050,31 +1223,33 @@
       const depDow = new Date(depDate + 'T12:00:00').getDay();
       const retDow = new Date(retDate + 'T12:00:00').getDay();
 
-      const wknd = exp.weekendFlightSurcharge;
-      const midw = exp.midweekFlightDiscount;
-
       let diff = 0;
-      if (depDow === 5 || depDow === 6) diff += wknd;
-      else if (depDow === 2 || depDow === 3) diff -= midw;
-      if (retDow === 6 || retDow === 0) diff += Math.round(wknd * 0.86);
-      else if (retDow === 2 || retDow === 3) diff -= Math.round(midw * 0.88);
+      if (depDow === 5 || depDow === 6) diff += exp.weekendFlightSurcharge;
+      else if (depDow === 2 || depDow === 3) diff -= exp.midweekFlightDiscount;
+      if (retDow === 6 || retDow === 0) diff += Math.round(exp.weekendFlightSurcharge * 0.86);
+      else if (retDow === 2 || retDow === 3) diff -= Math.round(exp.midweekFlightDiscount * 0.88);
       return diff;
     }
 
-    function calculateDestCost(dest, overrideOriginCode = null) {
+    function calculateDestCost(dest, overrideOriginCode = null, overrideOpts = null) {
       const g = getGroupInfo();
       const exp = getExpert();
+      const opts = overrideOpts || {};
+      const styleInfo = getTravelStyleInfo(opts.travelStyle || state.travelStyle);
       const totalPersons = g.total;
       const effectiveFlightPersons = g.adults + (g.kids * exp.kidFlightFactor);
-      const originCode = overrideOriginCode || state.originAirport || 'LEJ';
+      const originCode = overrideOriginCode || opts.originAirport || state.originAirport || 'LEJ';
       const originInfo = ORIGIN_AIRPORTS[originCode] || ORIGIN_AIRPORTS.LEJ;
+
+      const baseDuration = typeof opts.durationDays === 'number' ? opts.durationDays : state.durationDays;
+      const baseDailyFood = typeof opts.dailyFood === 'number' ? opts.dailyFood : state.dailyFood;
 
       const depOff = isMatrixComboAllowed(state.selectedMatrixCell.depOff, state.selectedMatrixCell.retOff)
         ? state.selectedMatrixCell.depOff : 0;
       const retOff = isMatrixComboAllowed(state.selectedMatrixCell.depOff, state.selectedMatrixCell.retOff)
         ? state.selectedMatrixCell.retOff : 0;
 
-      const effectiveDays = Math.max(state.durationDays, state.durationDays + (retOff - depOff));
+      const effectiveDays = Math.max(baseDuration, baseDuration + (retOff - depOff));
       const nights = effectiveDays;
 
       const dateDiff = getMatrixPriceDiff(depOff, retOff);
@@ -1084,13 +1259,14 @@
 
       let carDays = effectiveDays;
       let carSavings = 0;
+      const effectiveCarPerDay = dest.carPerDay * styleInfo.carFactor;
       if (state.carOffsetEnabled) {
         carDays = Math.max(1, effectiveDays - state.carOffsetDays);
-        carSavings = Math.max(0, effectiveDays - carDays) * dest.carPerDay;
+        carSavings = Math.round(Math.max(0, effectiveDays - carDays) * effectiveCarPerDay);
       }
       const isOpenJaw = (dest.returnIata && dest.returnIata !== dest.iata);
       const appliedOneWayFee = isOpenJaw ? (dest.oneWayCarFee || 0) : 0;
-      const carCost = (carDays * dest.carPerDay) + appliedOneWayFee;
+      const carCost = (carDays * effectiveCarPerDay) + appliedOneWayFee;
 
       let hotelFactor = 1.0;
       if (totalPersons >= 5) hotelFactor = 1.15 + ((totalPersons - 5) * 0.12);
@@ -1098,8 +1274,8 @@
       else if (totalPersons === 2) hotelFactor = 0.78;
       else if (totalPersons === 1) hotelFactor = 0.62;
 
-      const hotelTotal = dest.hotelPerNight * nights * hotelFactor;
-      const foodTotal = state.dailyFood * effectiveDays * g.multiplier;
+      const hotelTotal = dest.hotelPerNight * nights * hotelFactor * styleInfo.hotelFactor;
+      const foodTotal = baseDailyFood * effectiveDays * g.multiplier * styleInfo.foodFactor;
       const totalCashA = baseFlightTotal + carCost + hotelTotal + foodTotal + state.cashBuffer;
       const effectiveWithBonusA = totalCashA + (originInfo.isHome ? 0 : state.lejBonus);
 
@@ -1113,7 +1289,7 @@
       else if (dest.driveHours >= 10.5) travelDaysLost = 2;
       else travelDaysLost = 1;
 
-      const enRouteHotels = travelDaysLost * exp.enRouteHotelPerNight;
+      const enRouteHotels = travelDaysLost * exp.enRouteHotelPerNight * styleInfo.hotelFactor;
       const carOwnWear = driveKmRoundtrip * exp.carWearPerKm;
       const totalCashB = fuelCost + tollFerryCost + enRouteHotels + carOwnWear + hotelTotal + foodTotal + state.cashBuffer;
 
@@ -1148,6 +1324,7 @@
 
     function renderAll() {
       renderDestinationsGrid();
+      renderBudgetCoach();
       renderRadarSection();
       renderDetailSection();
       renderCostChart();
@@ -1155,7 +1332,6 @@
     }
 
     function getFilteredDestinations() {
-      const bVal = document.getElementById('filter-budget')?.value || 'all';
       const mVal = document.getElementById('filter-mood')?.value || 'all';
       const sVal = document.getElementById('filter-sort')?.value || 'default';
 
@@ -1163,8 +1339,8 @@
       if (mVal !== 'all') {
         list = list.filter(d => (d.mood || 'atlantic_active') === mVal);
       }
-      if (bVal !== 'all') {
-        const maxB = parseFloat(bVal);
+      if (state.budgetLimitEnabled && state.budgetOnlyFitting) {
+        const maxB = state.budgetLimit || 5500;
         list = list.filter(d => calculateDestCost(d).totalCashA <= maxB);
       }
       if (sVal === 'price-asc') {
@@ -1175,6 +1351,156 @@
         list.sort((a, b) => a.driveKm - b.driveKm);
       }
       return list;
+    }
+
+    // =========================================================================
+    // INTERAKTIVER BUDGET-COACH (SMARTE KOMPROMISS-VORSCHLÄGE STATT "0 ZIELE")
+    // =========================================================================
+    function applyBudgetCoachAction(action, param) {
+      if (action === 'style_budget') {
+        setTravelStyle('budget');
+      } else if (action === 'shorten_days') {
+        const targetDays = parseInt(param, 10) || 9;
+        state.durationDays = targetDays;
+        setElValue('slider-duration', targetDays);
+        updateSliderLabels();
+        saveState();
+        renderAll();
+        showToast(`Reisedauer auf ${targetDays} Tage angepasst.`, 'success');
+      } else if (action === 'lower_food') {
+        const targetFood = parseInt(param, 10) || 100;
+        state.dailyFood = targetFood;
+        setElValue('slider-daily-food', targetFood);
+        updateSliderLabels();
+        saveState();
+        renderAll();
+        showToast(`Verpflegung auf Selbstversorger (${targetFood} €/Tag) angepasst.`, 'success');
+      } else if (action === 'switch_origin') {
+        selectOriginAirport(param || 'BER');
+      } else if (action === 'show_all') {
+        state.budgetOnlyFitting = false;
+        setElChecked('check-budget-only-fitting', false);
+        saveState();
+        renderAll();
+        showToast('Alle Ziele werden jetzt inklusive Budget-Differenz angezeigt.', 'info');
+      }
+    }
+
+    function renderBudgetCoach() {
+      const box = document.getElementById('budget-coach-container');
+      if (!box) return;
+
+      if (!state.budgetLimitEnabled) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+
+      const limit = state.budgetLimit || 5500;
+      const fittingCount = destinations.filter(d => calculateDestCost(d).totalCashA <= limit).length;
+      const cheapest = [...destinations]
+        .map(d => ({ dest: d, calc: calculateDestCost(d) }))
+        .sort((a, b) => a.calc.totalCashA - b.calc.totalCashA)[0];
+
+      if (fittingCount === destinations.length) {
+        box.classList.remove('hidden');
+        box.innerHTML = `
+          <div class="rounded-2xl bg-emerald-50 border border-emerald-200 p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="font-bold text-emerald-900">
+              ✅ Perfekt! Alle ${destinations.length} Reiseziele liegen innerhalb eures Wunschbudgets von ${formatEur(limit)}.
+            </div>
+            <span class="text-[11px] text-emerald-700 font-semibold">Reisestil: ${getTravelStyleInfo().icon} ${getTravelStyleInfo().label}</span>
+          </div>
+        `;
+        return;
+      }
+
+      const suggestions = [];
+
+      // 1. Vorschlag: Reisestil auf Clever / Budget wechseln
+      if ((state.travelStyle || 'standard') !== 'budget') {
+        const budgetFitting = destinations.filter(d => calculateDestCost(d, null, { travelStyle: 'budget' }).totalCashA <= limit).length;
+        const sampleSave = cheapest ? Math.round(cheapest.calc.totalCashA - calculateDestCost(cheapest.dest, null, { travelStyle: 'budget' }).totalCashA) : 0;
+        suggestions.push({
+          title: '⛺ Reisestil „Clever / Budget“',
+          detail: budgetFitting > fittingCount
+            ? `Bringt sofort ${budgetFitting} von ${destinations.length} Zielen ins Budget (spart ca. ${formatEur(sampleSave)}).`
+            : `Spart ca. ${formatEur(sampleSave)} durch einfachere Unterkunft, Kompaktwagen & Selbstverpflegung.`,
+          btnLabel: 'Stil aktivieren',
+          action: "applyBudgetCoachAction('style_budget')"
+        });
+      }
+
+      // 2. Vorschlag: Reisedauer leicht verkürzen
+      if (state.durationDays > 8) {
+        const targetDays = Math.max(7, state.durationDays - 3);
+        const shorterFitting = destinations.filter(d => calculateDestCost(d, null, { durationDays: targetDays }).totalCashA <= limit).length;
+        const sampleSave = cheapest ? Math.round(cheapest.calc.totalCashA - calculateDestCost(cheapest.dest, null, { durationDays: targetDays }).totalCashA) : 0;
+        suggestions.push({
+          title: `📆 Dauer auf ${targetDays} Tage kürzen`,
+          detail: shorterFitting > fittingCount
+            ? `Ermöglicht ${shorterFitting} Ziele unter ${formatEur(limit)} (spart ca. ${formatEur(sampleSave)}).`
+            : `Spart ca. ${formatEur(sampleSave)} bei Unterkunft, Mietwagen & Verpflegung.`,
+          btnLabel: `Auf ${targetDays}T setzen`,
+          action: `applyBudgetCoachAction('shorten_days', ${targetDays})`
+        });
+      }
+
+      // 3. Vorschlag: Verpflegung auf Selbstversorger
+      if (state.dailyFood > 110) {
+        const targetFood = 100;
+        const foodSave = cheapest ? Math.round(cheapest.calc.totalCashA - calculateDestCost(cheapest.dest, null, { dailyFood: targetFood }).totalCashA) : 0;
+        suggestions.push({
+          title: '🥖 Selbstverpflegung (100 €/Tag)',
+          detail: `Spart ca. ${formatEur(foodSave)} durch Ferienwohnung-Küche & Picknick statt täglichem Restaurant.`,
+          btnLabel: '100 €/Tag testen',
+          action: `applyBudgetCoachAction('lower_food', ${targetFood})`
+        });
+      }
+
+      // 4. Vorschlag: Abflughafen BER testen
+      if (state.originAirport === 'LEJ') {
+        const berSave = cheapest ? Math.round(cheapest.calc.totalCashA - calculateDestCost(cheapest.dest, 'BER').totalCashA) : 0;
+        if (berSave > 40) {
+          suggestions.push({
+            title: '✈️ Abflughafen Berlin (BER) prüfen',
+            detail: `Günstigere Flugtarife ab BER sparen je nach Ziel ca. ${formatEur(berSave)}.`,
+            btnLabel: 'BER testen',
+            action: `applyBudgetCoachAction('switch_origin', 'BER')`
+          });
+        }
+      }
+
+      const headline = fittingCount === 0
+        ? `💡 Budget-Coach: Aktuell liegt kein Ziel unter ${formatEur(limit)} (günstigstes: ${cheapest ? cheapest.dest.name + ' mit ' + formatEur(cheapest.calc.totalCashA) : '–'})`
+        : `💡 Budget-Coach: ${fittingCount} von ${destinations.length} Zielen passen unter ${formatEur(limit)} – so rücken weitere Ziele ins Budget:`;
+
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="rounded-2xl bg-amber-50/90 border border-amber-200 p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs font-extrabold text-amber-950">${headline}</div>
+            ${state.budgetOnlyFitting && fittingCount < destinations.length ? `
+              <button type="button" onclick="applyBudgetCoachAction('show_all')" class="px-3 py-1.5 sm:py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 font-bold text-[11px] transition">
+                Alle Ziele mit Differenz zeigen
+              </button>
+            ` : ''}
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-${Math.min(4, Math.max(1, suggestions.length))} gap-2.5">
+            ${suggestions.map(s => `
+              <div class="bg-white rounded-xl p-3 border border-amber-200/80 flex flex-col justify-between gap-2 text-xs shadow-sm">
+                <div>
+                  <div class="font-extrabold text-slate-900">${s.title}</div>
+                  <p class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">${s.detail}</p>
+                </div>
+                <button type="button" onclick="${s.action}" class="w-full py-2 sm:py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-[11px] transition">
+                  ${s.btnLabel} →
+                </button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
     }
 
     // RENDER REISEZIEL-KACHELN IM WARMEN PAPERCUT-DESIGN + "+ EIGENES LAND / REISEZIEL ERGÄNZEN"-KACHEL
@@ -1194,6 +1520,14 @@
         const recBadgeHtml = preferCar
           ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold tracking-wide">🚗 AUTO AB LEJ EMPF.</span>`
           : `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-extrabold tracking-wide">✈️ FLUG EMPF.</span>`;
+
+        let budgetBadgeHtml = '';
+        if (state.budgetLimitEnabled) {
+          const budgetDiff = Math.round((state.budgetLimit || 5500) - calc.totalCashA);
+          budgetBadgeHtml = budgetDiff >= 0
+            ? `<div class="text-[11px] font-extrabold text-emerald-700 bg-emerald-50 border border-emerald-200/80 rounded-lg px-2.5 py-1 flex items-center justify-between"><span>✓ Passt ins Wunschbudget</span><span>${formatEur(budgetDiff)} Puffer</span></div>`
+            : `<div class="text-[11px] font-bold text-amber-800 bg-amber-50 border border-amber-200/80 rounded-lg px-2.5 py-1 flex items-center justify-between"><span>⚠️ Über Wunschbudget</span><span>+${formatEur(Math.abs(budgetDiff))}</span></div>`;
+        }
 
         const flightRouteText = calc.isOpenJaw
           ? `${dest.iata} / ${dest.returnIata} Gabelflug`
@@ -1220,7 +1554,7 @@
             <!-- CARD BODY (HELLER, AUFGERÄUMTER PAPERCUT-STIL) -->
             <div class="p-4 space-y-3">
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-extrabold tracking-wide uppercase">SCHÄTZUNG</span>
+                <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-extrabold tracking-wide uppercase">${getTravelStyleInfo().icon} ${getTravelStyleInfo().label}</span>
                 ${recBadgeHtml}
               </div>
 
@@ -1242,6 +1576,8 @@
                   <div class="text-[11px] text-slate-500 mt-0.5">${dest.driveKm.toLocaleString('de-DE')} km ab LEJ</div>
                 </div>
               </div>
+
+              ${budgetBadgeHtml}
 
               <!-- 2x2 KOSTENAUFSCHLÜSSELUNG -->
               <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px] pt-0.5">
@@ -1388,7 +1724,7 @@
       setElText('kpi-stay-detail', `${calc.days} Nächte + ${calc.carDays}T Auto`);
 
       if (calc.originInfo.isHome) {
-        setElText('kpi-lej-title', 'LEJ-Komfortbonus');
+        setElText('kpi-lej-title', 'Heimatflughafen-Bonus');
         setElText('kpi-lej-advantage', '+' + state.lejBonus + ' €');
         setElText('kpi-lej-tag', 'Heimvorteil');
         setElText('kpi-lej-sub', 'Kein Fernflughafen-Transfer');
@@ -1396,7 +1732,7 @@
         setElText('kpi-lej-title', `Abflug ${calc.originCode} (Komfort)`);
         setElText('kpi-lej-advantage', `-${state.lejBonus} €`);
         setElText('kpi-lej-tag', 'Anreise-Malus');
-        setElText('kpi-lej-sub', `${calc.originInfo.driveMin} Min. Anfahrt ab Leipzig`);
+        setElText('kpi-lej-sub', `${calc.originInfo.driveMin} Min. Anfahrt`);
       }
 
       setElText('detail-country-code', dest.country);
@@ -2659,8 +2995,29 @@
     function toggleFerienModal() {
       const m = document.getElementById('modal-ferien');
       if (!m) return;
+      renderHolidayPresets();
       m.classList.toggle('hidden');
       m.classList.toggle('flex');
+    }
+
+    function onHolidayStateChange(code) {
+      state.holidayState = HOLIDAY_PRESETS_BY_STATE[code] ? code : 'SN';
+      saveState();
+      renderHolidayPresets();
+    }
+
+    function renderHolidayPresets() {
+      const code = HOLIDAY_PRESETS_BY_STATE[state.holidayState] ? state.holidayState : 'SN';
+      setElValue('select-holiday-state', code);
+      const listEl = document.getElementById('ferien-presets-list');
+      if (!listEl) return;
+      const entry = HOLIDAY_PRESETS_BY_STATE[code];
+      listEl.innerHTML = entry.presets.map(p => `
+        <button type="button" onclick="applyHolidayPreset('${p.date}', ${p.days}, '${p.label.replace(/'/g, "\\'")} (${entry.name})')" class="w-full p-3.5 sm:p-3 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 text-left flex justify-between items-center font-bold transition">
+          <span>${p.label}</span>
+          <span class="text-indigo-600 shrink-0 ml-2">${p.days} Tage</span>
+        </button>
+      `).join('');
     }
 
     function openBackupModal() {
@@ -2677,7 +3034,7 @@
       const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ state, destinations }, null, 2));
       const downloadAnchor = document.createElement('a');
       downloadAnchor.setAttribute("href", dataStr);
-      downloadAnchor.setAttribute("download", `reiseplaner_sachsen_backup_${new Date().toISOString().slice(0,10)}.json`);
+      downloadAnchor.setAttribute("download", `trippilot_backup_${new Date().toISOString().slice(0,10)}.json`);
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
       downloadAnchor.remove();
@@ -2692,7 +3049,7 @@
       const dataStr = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
       const downloadAnchor = document.createElement('a');
       downloadAnchor.setAttribute("href", dataStr);
-      downloadAnchor.setAttribute("download", `reiseplaner_export.csv`);
+      downloadAnchor.setAttribute("download", `trippilot_export.csv`);
       document.body.appendChild(downloadAnchor);
       downloadAnchor.click();
       downloadAnchor.remove();
@@ -2731,19 +3088,19 @@
   <div id="toast-container" class="fixed bottom-28 right-4 left-4 sm:left-auto z-50 flex flex-col gap-2 max-w-sm"></div>
 
   <!-- Kompakte, iPhone-Safe-Area-fähige Kopfzeile -->
-  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-md safe-header">
+  <!-- Nicht-fixierte, kompakte Kopfzeile für maximalen Platz beim Scrollen -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 shadow-md safe-header">
     <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3.5 flex flex-wrap items-center justify-between gap-2 sm:gap-3">
       <div class="min-w-0">
         <div class="flex items-center gap-2">
-          <h1 class="text-sm sm:text-lg font-black tracking-tight truncate">Familien-Reiseplaner</h1>
-          <span class="px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 text-[10px] sm:text-[11px] font-bold shrink-0">Sachsen</span>
+          <h1 class="text-base sm:text-xl font-black tracking-tight truncate">TripPilot</h1>
         </div>
-        <p class="hidden sm:block text-xs text-slate-400 mt-0.5">Live-Kostenvergleich, Abflughäfen, ±3-Tage-Matrix &amp; Straßenrouten ab Sachsen</p>
+        <p class="hidden sm:block text-xs text-slate-400 mt-0.5">Live-Kostenvergleich, Abflughäfen, ±3-Tage-Matrix &amp; echte Straßenrouten</p>
       </div>
 
       <div class="flex items-center gap-1.5 sm:gap-2">
-        <button type="button" onclick="toggleFerienModal()" title="Ferien Sachsen" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-100 transition">
-          📅 <span class="hidden sm:inline">Ferien Sachsen</span><span class="sm:hidden">Ferien</span>
+        <button type="button" onclick="toggleFerienModal()" title="Schulferien nach Bundesland" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-slate-100 transition">
+          📅 <span class="hidden sm:inline">Schulferien</span><span class="sm:hidden">Ferien</span>
         </button>
         <button type="button" onclick="openAddModal()" title="Eigenes Ziel" class="px-2.5 sm:px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white transition">
           + <span class="hidden sm:inline">Eigenes Ziel</span><span class="sm:hidden">Ziel</span>
@@ -2773,18 +3130,54 @@
             <option value="atlantic_active">🌊 Atlantik &amp; Aktiv</option>
             <option value="nordic_nature">🏔️ Nordisch &amp; Natur</option>
           </select>
-          <select id="filter-budget" onchange="applyFilters()" class="px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white font-semibold">
-            <option value="all">Alle Budgets</option>
-            <option value="5500">Bis 5.500 €</option>
-            <option value="7000">Bis 7.000 €</option>
-            <option value="8500">Bis 8.500 €</option>
-          </select>
           <select id="filter-sort" onchange="applyFilters()" class="px-2.5 py-2 sm:py-1.5 rounded-lg border border-slate-300 bg-white font-semibold">
             <option value="default">Sortierung: Standard</option>
             <option value="price-asc">Preis: aufsteigend</option>
             <option value="price-desc">Preis: absteigend</option>
             <option value="drive-asc">Fahrstrecke: kürzeste zuerst</option>
           </select>
+        </div>
+      </div>
+
+      <!-- Reisestil (Komfort-Niveau) & Stufenloses Wunschbudget -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-3.5 text-xs">
+        <div class="p-3.5 rounded-xl bg-indigo-50/50 border border-indigo-200/80 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-extrabold text-indigo-950">Reisestil &amp; Komfort-Niveau</span>
+            <span class="text-[10px] font-bold text-indigo-600">Passt Unterkunft, Auto &amp; Essen an</span>
+          </div>
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" id="btn-style-budget" onclick="setTravelStyle('budget')" class="flex-1 px-2.5 py-2 sm:py-1.5 rounded-lg bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200 font-bold text-xs transition">
+              ⛺ Budget
+            </button>
+            <button type="button" id="btn-style-standard" onclick="setTravelStyle('standard')" class="flex-1 px-2.5 py-2 sm:py-1.5 rounded-lg bg-indigo-600 text-white font-extrabold text-xs shadow-sm transition">
+              🏡 Standard
+            </button>
+            <button type="button" id="btn-style-comfort" onclick="setTravelStyle('comfort')" class="flex-1 px-2.5 py-2 sm:py-1.5 rounded-lg bg-white hover:bg-indigo-50 text-slate-700 border border-slate-200 font-bold text-xs transition">
+              ✨ Komfort
+            </button>
+          </div>
+          <p id="val-travel-style-desc" class="text-[11px] text-slate-600 leading-snug">Eure realen Sachsen-Erfahrungswerte (100 % Basis)</p>
+        </div>
+
+        <div class="p-3.5 rounded-xl bg-amber-50/50 border border-amber-200/80 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-2 font-extrabold text-amber-950 cursor-pointer">
+              <input type="checkbox" id="check-budget-limit" onchange="updateBudgetControl('budgetLimitEnabled', this.checked)" class="w-4 h-4 rounded border-amber-400 text-indigo-600" />
+              <span>Wunschbudget prüfen</span>
+            </label>
+            <span id="val-budget-limit" class="font-black text-indigo-700 text-sm">Kein Limit</span>
+          </div>
+          <div id="budget-controls-wrap" class="space-y-2 opacity-50 transition">
+            <input type="range" id="slider-budget-limit" min="2000" max="12000" step="250" value="5500" oninput="updateBudgetControl('budgetLimit', this.value)" class="w-full accent-indigo-600" />
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+              <span>2.000 € – 12.000 € (250-€-Schritte)</span>
+              <label class="flex items-center gap-1.5 font-semibold text-slate-700 cursor-pointer">
+                <input type="checkbox" id="check-budget-only-fitting" onchange="updateBudgetControl('budgetOnlyFitting', this.checked)" class="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600" />
+                <span>Nur passende zeigen</span>
+              </label>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -2857,7 +3250,7 @@
 
           <div>
             <div class="flex justify-between font-bold text-slate-700 mb-1">
-              <span>LEJ-Komfortbonus</span>
+              <span>Heimatflughafen-Bonus</span>
               <span id="val-lej-bonus" class="text-indigo-600 font-extrabold">200 €</span>
             </div>
             <input type="range" id="slider-lej-bonus" min="0" max="500" step="25" value="200" oninput="updateParam('lejBonus', this.value)" class="w-full accent-indigo-600" />
@@ -2918,13 +3311,15 @@
         <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Reiseziele im Vergleich</h2>
         <span id="dest-count" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">0 Ziele</span>
       </div>
+      <!-- Interaktiver Budget-Coach (erscheint bei aktivem Wunschbudget) -->
+      <div id="budget-coach-container" class="hidden"></div>
       <div id="destinations-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </section>
 
     <!-- Ideen-Radar -->
     <section class="bg-indigo-50/70 rounded-2xl border border-indigo-200 p-4 sm:p-5 space-y-3">
       <div>
-        <h2 class="text-xs font-extrabold uppercase tracking-wider text-indigo-900">Ideen-Radar für Sachsen</h2>
+        <h2 class="text-xs font-extrabold uppercase tracking-wider text-indigo-900">Ideen-Radar &amp; Inspiration</h2>
         <p class="text-xs text-indigo-700">Kuratierte Vorschläge mit einem Klick in den Vergleich übernehmen.</p>
       </div>
       <div id="radar-cards-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3.5"></div>
@@ -2969,7 +3364,7 @@
         </div>
         <div class="p-3 sm:p-3.5 rounded-xl bg-slate-50 border border-slate-200">
           <div class="flex items-center justify-between gap-1">
-            <span id="kpi-lej-title" class="text-[11px] font-bold text-slate-500 truncate">LEJ-Komfortbonus</span>
+            <span id="kpi-lej-title" class="text-[11px] font-bold text-slate-500 truncate">Heimatflughafen-Bonus</span>
             <span id="kpi-lej-tag" class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 shrink-0">–</span>
           </div>
           <div id="kpi-lej-advantage" class="text-lg font-black text-indigo-600 mt-0.5">0 €</div>
@@ -3072,7 +3467,7 @@
       <div class="space-y-2.5">
         <div class="flex items-center gap-2">
           <span class="px-2 py-0.5 rounded-md bg-slate-800 text-white text-[10px] font-black uppercase">Schritt 2 • Systemvergleich</span>
-          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Flug + Mietwagen vs. Eigenes Auto ab Leipzig</h3>
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Flug + Mietwagen vs. Eigenes Auto</h3>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div id="sys-card-a" class="p-4 rounded-2xl bg-indigo-50/70 border-2 border-indigo-400 shadow-sm space-y-2 transition">
@@ -3090,7 +3485,7 @@
           </div>
           <div id="sys-card-b" class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2 transition">
             <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="text-xs font-extrabold text-slate-800">🚗 Variante B: Eigenes Auto ab Leipzig</div>
+              <div class="text-xs font-extrabold text-slate-800">🚗 Variante B: Eigenes Auto (Direktanreise)</div>
               <span id="var-b-rec-badge" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">–</span>
             </div>
             <div id="var-b-price" class="text-2xl font-black text-slate-900">0 €</div>
@@ -3160,7 +3555,7 @@
       <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
         <div>
           <h3 class="text-sm font-black text-slate-900">⚙️ Erweiterter Modus – Datengrundlage</h3>
-          <p class="text-[11px] text-slate-500 mt-0.5">Standard sind eure realen Sachsen-Erfahrungswerte. Hier können alle Rechenannahmen frei skaliert werden.</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Standard sind reale Erfahrungswerte. Hier können alle Rechenannahmen frei skaliert werden.</p>
         </div>
         <button type="button" onclick="closeExpertModal()" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 text-2xl font-bold">&times;</button>
       </div>
@@ -3264,7 +3659,7 @@
 
       <div class="flex flex-wrap justify-between items-center gap-2 pt-2 border-t border-slate-100">
         <button type="button" onclick="resetExpertDefaults()" class="px-3 py-2 sm:py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-bold text-slate-700">
-          ↺ Sachsen-Standard
+          ↺ Standardwerte
         </button>
         <button type="button" onclick="closeExpertModal()" class="px-4 py-2 sm:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">
           Fertig
@@ -3308,23 +3703,23 @@
           </div>
           <div class="grid grid-cols-2 gap-1.5">
             <div>
-              <label for="edit-dest-temp-air" class="font-bold text-slate-600 block mb-1">Luft °C</label>
+              <label for="edit-dest-temp-air" class="font-bold text-slate-600 block mb-1">Luft (°C)</label>
               <input type="number" id="edit-dest-temp-air" class="w-full px-2 py-2 sm:py-1.5 rounded-lg border border-slate-300" />
             </div>
             <div>
-              <label for="edit-dest-temp-water" class="font-bold text-slate-600 block mb-1">Wasser °C</label>
+              <label for="edit-dest-temp-water" class="font-bold text-slate-600 block mb-1">Wasser (°C)</label>
               <input type="number" id="edit-dest-temp-water" class="w-full px-2 py-2 sm:py-1.5 rounded-lg border border-slate-300" />
             </div>
           </div>
         </div>
 
-        <div class="space-y-2 pt-2 border-t border-slate-100">
+        <div class="space-y-2 border-t border-slate-100 pt-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span class="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">Etappen &amp; Nächte</span>
+              <div class="font-extrabold text-slate-800">Etappen &amp; Nächte</div>
               <div id="edit-stages-sum" class="text-[11px] text-slate-500">–</div>
             </div>
-            <button type="button" onclick="addEditStage()" class="px-2.5 py-1.5 sm:py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold border border-indigo-200 text-[11px]">
+            <button type="button" onclick="addEditStage()" class="px-2.5 py-1.5 sm:py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] transition">
               + Etappe hinzufügen
             </button>
           </div>
@@ -3334,7 +3729,41 @@
 
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
         <button type="button" onclick="closeEditDestModal()" class="px-3.5 py-2 sm:py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Abbrechen</button>
-        <button type="button" onclick="saveEditDestModal()" class="px-4 py-2 sm:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Änderungen speichern</button>
+        <button type="button" onclick="saveEditDestModal()" class="px-4 py-2 sm:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Speichern</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Schulferien nach Bundesland -->
+  <div id="modal-ferien" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-3 sm:p-4">
+    <div class="bg-white rounded-2xl max-w-md w-full p-4 sm:p-5 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+        <h3 class="text-sm font-black text-slate-900">📅 Schulferien – Schnellwahl</h3>
+        <button type="button" onclick="toggleFerienModal()" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 text-2xl font-bold">&times;</button>
+      </div>
+      <div class="space-y-3 text-xs">
+        <div>
+          <label for="select-holiday-state" class="font-bold text-slate-700 block mb-1">Bundesland wählen</label>
+          <select id="select-holiday-state" onchange="onHolidayStateChange(this.value)" class="w-full px-3 py-2 sm:py-1.5 rounded-xl border border-slate-300 bg-white font-bold text-slate-900">
+            <option value="BW">Baden-Württemberg</option>
+            <option value="BY">Bayern</option>
+            <option value="BE">Berlin</option>
+            <option value="BB">Brandenburg</option>
+            <option value="HB">Bremen</option>
+            <option value="HH">Hamburg</option>
+            <option value="HE">Hessen</option>
+            <option value="MV">Mecklenburg-Vorpommern</option>
+            <option value="NI">Niedersachsen</option>
+            <option value="NW">Nordrhein-Westfalen</option>
+            <option value="RP">Rheinland-Pfalz</option>
+            <option value="SL">Saarland</option>
+            <option value="SN" selected>Sachsen</option>
+            <option value="ST">Sachsen-Anhalt</option>
+            <option value="SH">Schleswig-Holstein</option>
+            <option value="TH">Thüringen</option>
+          </select>
+        </div>
+        <div id="ferien-presets-list" class="space-y-2"></div>
       </div>
     </div>
   </div>
@@ -3395,30 +3824,6 @@
       <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
         <button type="button" onclick="closeAddModal()" class="px-3.5 py-2 sm:py-1.5 rounded-xl border border-slate-300 text-xs font-bold text-slate-700">Abbrechen</button>
         <button type="button" id="btn-submit-add-dest" onclick="submitAddDestination()" class="px-4 py-2 sm:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white">Ziel hinzufügen</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal: Ferien Sachsen -->
-  <div id="modal-ferien" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-3 sm:p-4">
-    <div class="bg-white rounded-2xl max-w-md w-full p-4 sm:p-5 shadow-xl space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-        <h3 class="text-sm font-black text-slate-900">Schulferien Sachsen – Schnellwahl</h3>
-        <button type="button" onclick="toggleFerienModal()" class="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-700 text-2xl font-bold">&times;</button>
-      </div>
-      <div class="space-y-2 text-xs">
-        <button type="button" onclick="applyHolidayPreset('2027-07-12', 12, 'Sommerferien Sachsen 2027')" class="w-full p-3.5 sm:p-3 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 text-left flex justify-between items-center font-bold">
-          <span>Sommerferien 2027 (Start 12.07.)</span>
-          <span class="text-indigo-600">12 Tage</span>
-        </button>
-        <button type="button" onclick="applyHolidayPreset('2027-10-11', 10, 'Herbstferien Sachsen 2027')" class="w-full p-3.5 sm:p-3 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 text-left flex justify-between items-center font-bold">
-          <span>Herbstferien 2027 (Start 11.10.)</span>
-          <span class="text-indigo-600">10 Tage</span>
-        </button>
-        <button type="button" onclick="applyHolidayPreset('2028-07-24', 14, 'Sommerferien Sachsen 2028')" class="w-full p-3.5 sm:p-3 rounded-xl bg-slate-50 hover:bg-indigo-50 border border-slate-200 text-left flex justify-between items-center font-bold">
-          <span>Sommerferien 2028 (Start 24.07.)</span>
-          <span class="text-indigo-600">14 Tage</span>
-        </button>
       </div>
     </div>
   </div>
