@@ -139,21 +139,91 @@
       return CHECK24_AIRPORT_URLS[(iata || '').toUpperCase()] || 'https://mietwagen.check24.de/mietwagen-am-flughafen';
     }
 
-    function buildGoogleFlightsUrl(originIata, destIata, depDate, retDate) {
+    // Protobuf-Hilfsfunktionen für zuverlässige Google-Flights-tfs-Deep-Links
+    function encodeProtobufVarint(n) {
+      const bytes = [];
+      let v = n >>> 0;
+      while (v > 0x7f) {
+        bytes.push((v & 0x7f) | 0x80);
+        v >>>= 7;
+      }
+      bytes.push(v);
+      return bytes;
+    }
+
+    function pbVarintField(fieldNum, val) {
+      return [...encodeProtobufVarint((fieldNum << 3) | 0), ...encodeProtobufVarint(val)];
+    }
+
+    function pbBytesField(fieldNum, byteArr) {
+      return [...encodeProtobufVarint((fieldNum << 3) | 2), ...encodeProtobufVarint(byteArr.length), ...byteArr];
+    }
+
+    function pbStringField(fieldNum, str) {
+      const encoded = Array.from(new TextEncoder().encode(String(str)));
+      return pbBytesField(fieldNum, encoded);
+    }
+
+    function pbAirportMsg(iata) {
+      return [
+        ...pbVarintField(1, 1), // 1 = IATA-Flughafencode
+        ...pbStringField(2, String(iata || '').toUpperCase().trim())
+      ];
+    }
+
+    function pbFlightLegMsg(dateStr, fromIata, toIata) {
+      return [
+        ...pbStringField(2, dateStr),
+        ...pbBytesField(13, pbAirportMsg(fromIata)),
+        ...pbBytesField(14, pbAirportMsg(toIata))
+      ];
+    }
+
+    function bytesToBase64Url(bytes) {
+      let binary = '';
+      for (let i = 0; i < bytes.length; i++) {
+        binary += String.fromCharCode(bytes[i]);
+      }
+      return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+
+    function buildGoogleFlightsUrl(originIata, destIata, depDate, retDate, returnIata = null) {
+      const orig = String(originIata || 'LEJ').toUpperCase().trim();
+      const dest = String(destIata || '').toUpperCase().trim();
+      const retAirport = String(returnIata || dest).toUpperCase().trim();
+      if (!dest) return 'https://www.google.com/travel/flights?hl=de&gl=DE&curr=EUR';
+
       const g = getGroupInfo();
-      const paxParts = [];
-      paxParts.push(g.adults === 1 ? '1 adult' : `${g.adults} adults`);
-      if (g.kids > 0) {
-        paxParts.push(g.kids === 1 ? '1 child' : `${g.kids} children`);
+      // Google Flights unterstützt bis zu 9 Passagiere pro Suche
+      const adults = Math.min(9, Math.max(1, g.adults));
+      const kids = Math.min(9 - adults, Math.max(0, g.kids));
+
+      const hasReturn = Boolean(retDate);
+      const isOpenJaw = hasReturn && retAirport !== dest;
+      const tripType = !hasReturn ? 2 : (isOpenJaw ? 3 : 1); // 1=Hin&Rück, 2=One-Way, 3=Gabelflug
+
+      const payload = [
+        ...pbVarintField(2, 0),
+        ...pbBytesField(3, pbFlightLegMsg(depDate || state.departDate, orig, dest))
+      ];
+
+      if (hasReturn) {
+        payload.push(...pbBytesField(3, pbFlightLegMsg(retDate, retAirport, orig)));
       }
-      const paxStr = paxParts.join(' ');
-      let query = `Flights from ${originIata} to ${destIata}`;
-      if (depDate) {
-        query += ` on ${depDate}`;
-        if (retDate) query += ` returning ${retDate}`;
+
+      // Feld 8 (repeated): 1 = Erwachsener, 2 = Kind (2–11 J.)
+      for (let i = 0; i < adults; i++) {
+        payload.push(...pbVarintField(8, 1));
       }
-      query += ` ${paxStr}`;
-      return `https://www.google.com/travel/flights?q=${encodeURIComponent(query)}&curr=EUR`;
+      for (let i = 0; i < kids; i++) {
+        payload.push(...pbVarintField(8, 2));
+      }
+
+      payload.push(...pbVarintField(9, 1));         // 1 = Economy Class
+      payload.push(...pbVarintField(19, tripType)); // Trip-Typ
+
+      const tfs = bytesToBase64Url(payload);
+      return `https://www.google.com/travel/flights/search?tfs=${tfs}&hl=de&gl=DE&curr=EUR`;
     }
 
     const AIRPORT_COORDS = {
@@ -1499,7 +1569,7 @@
         const perPersonPerDay = Math.round(calc.totalCashA / Math.max(1, calc.totalPersons * calc.days));
         const depDate = addDaysToDateStr(state.departDate, calc.depOff);
         const retDate = addDaysToDateStr(state.departDate, state.durationDays - 1 + calc.retOff);
-        const cardFlightsUrl = buildGoogleFlightsUrl(state.originAirport, dest.iata, depDate, retDate);
+        const cardFlightsUrl = buildGoogleFlightsUrl(state.originAirport, dest.iata, depDate, retDate, dest.returnIata);
 
         let budgetBadgeHtml = '';
         if (state.budgetLimitEnabled) {
@@ -1625,7 +1695,7 @@
       RADAR_IDEAS.forEach(idea => {
         const alreadyAdded = destinations.some(d => d.id === idea.id);
         const calc = calculateDestCost(idea);
-        const radarFlightsUrl = buildGoogleFlightsUrl(state.originAirport, idea.iata, radarDepDate, radarRetDate);
+        const radarFlightsUrl = buildGoogleFlightsUrl(state.originAirport, idea.iata, radarDepDate, radarRetDate, idea.returnIata);
 
         const card = document.createElement('div');
         card.className = 'bg-white rounded-xl p-4 border border-indigo-100 shadow-sm flex flex-col justify-between space-y-3';
@@ -1682,7 +1752,7 @@
       const calc = calculateDestCost(dest);
       const actualDepDate = addDaysToDateStr(state.departDate, calc.depOff);
       const actualRetDate = addDaysToDateStr(state.departDate, state.durationDays - 1 + calc.retOff);
-      const flightsUrl = buildGoogleFlightsUrl(calc.originCode, dest.iata, actualDepDate, actualRetDate);
+      const flightsUrl = buildGoogleFlightsUrl(calc.originCode, dest.iata, actualDepDate, actualRetDate, dest.returnIata);
 
       setElText('kpi-total-cost', formatEur(calc.totalCashA));
       setElText('kpi-per-person', Math.round(calc.totalCashA / Math.max(1, calc.totalPersons)) + ' €/P.');
@@ -2432,7 +2502,7 @@
       Object.values(ORIGIN_AIRPORTS).forEach(ap => {
         const apCalc = calculateDestCost(dest, ap.code);
         const isCurrent = ap.code === activeCode;
-        const apFlightsUrl = buildGoogleFlightsUrl(ap.code, dest.iata, actualDepDate, actualRetDate);
+        const apFlightsUrl = buildGoogleFlightsUrl(ap.code, dest.iata, actualDepDate, actualRetDate, dest.returnIata);
 
         const card = document.createElement('div');
         card.onclick = () => selectOriginAirport(ap.code);
