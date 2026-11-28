@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Familien-Reiseplaner & Kosten-Simulator – Sachsen Edition</title>
-  
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
@@ -24,19 +24,20 @@
       z-index: 10;
     }
   </style>
+
   <script>
     const STORAGE_KEY_PARAMS = 'reiseplaner_sachsen_params_v1';
     const STORAGE_KEY_DESTS = 'reiseplaner_sachsen_dests_v1';
 
     // Schnellwahl-Presets für häufige Konstellationen (ergänzt durch freie +/- Personenwahl)
     const GROUPS = {
-      '2_2': { adults: 2, kids: 2, multiplier: 1.00, label: 'Familie (2 Erw + 2 Kinder)' },
-      '2_1': { adults: 2, kids: 1, multiplier: 0.85, label: 'Familie (2 Erw + 1 Kind)' },
-      '2_3': { adults: 2, kids: 3, multiplier: 1.18, label: 'Familie (2 Erw + 3 Kinder)' },
-      '1_2': { adults: 1, kids: 2, multiplier: 0.72, label: 'Alleinerziehend (1 Erw + 2 Kinder)' },
-      '1_1': { adults: 1, kids: 1, multiplier: 0.58, label: 'Alleinerziehend (1 Erw + 1 Kind)' },
-      '2_0': { adults: 2, kids: 0, multiplier: 0.72, label: 'Paar (2 Erwachsene)' },
-      '1_0': { adults: 1, kids: 0, multiplier: 0.48, label: 'Single (1 Person)' }
+      '2_2': { adults: 2, kids: 2, label: 'Familie (2 Erw + 2 Kinder)' },
+      '2_1': { adults: 2, kids: 1, label: 'Familie (2 Erw + 1 Kind)' },
+      '2_3': { adults: 2, kids: 3, label: 'Familie (2 Erw + 3 Kinder)' },
+      '1_2': { adults: 1, kids: 2, label: 'Alleinerziehend (1 Erw + 2 Kinder)' },
+      '1_1': { adults: 1, kids: 1, label: 'Alleinerziehend (1 Erw + 1 Kind)' },
+      '2_0': { adults: 2, kids: 0, label: 'Paar (2 Erwachsene)' },
+      '1_0': { adults: 1, kids: 0, label: 'Single (1 Person)' }
     };
 
     // Standard-Datengrundlage (Sachsen-Erfahrungswerte – im Erweiterten Modus frei anpassbar)
@@ -62,36 +63,44 @@
       MUC: { code: 'MUC', name: 'München MUC', driveMin: 240, flightFactor: 0.84, trainCost: 175, parkCost: 140, hotelCost: 150, isHome: false }
     };
 
-    // Koordinaten-Nachschlagetabelle für Ziel- und Gabelflughäfen (für vollständige Flughafen-zu-Flughafen-Straßenroute)
-    const DEST_AIRPORT_COORDS = {
-      LJU: { lat: 46.2237, lon: 14.4576, name: 'Ljubljana Airport (LJU)' },
-      TRS: { lat: 45.8275, lon: 13.4722, name: 'Trieste Airport (TRS)' },
-      PUY: { lat: 44.8935, lon: 13.9222, name: 'Pula Airport (PUY)' },
-      LIS: { lat: 38.7742, lon: -9.1342, name: 'Lissabon Airport (LIS)' },
-      FAO: { lat: 37.0144, lon: -7.9659, name: 'Faro Airport (FAO)' },
-      OPO: { lat: 41.2481, lon: -8.6814, name: 'Porto Airport (OPO)' },
-      BRI: { lat: 41.1389, lon: 16.7606, name: 'Bari Airport (BRI)' },
-      BDS: { lat: 40.6576, lon: 17.9470, name: 'Brindisi Airport (BDS)' },
-      BES: { lat: 48.4479, lon: -4.4185, name: 'Brest Bretagne (BES)' },
-      NTE: { lat: 47.1532, lon: -1.6107, name: 'Nantes Airport (NTE)' },
-      RNS: { lat: 48.0695, lon: -1.7348, name: 'Rennes Bretagne (RNS)' },
-      BIO: { lat: 43.3011, lon: -2.9106, name: 'Bilbao Airport (BIO)' },
-      EAS: { lat: 43.3565, lon: -1.7906, name: 'San Sebastián (EAS)' },
-      SDR: { lat: 43.4271, lon: -3.8200, name: 'Santander Airport (SDR)' },
-      BGO: { lat: 60.2934, lon: 5.2181, name: 'Bergen Airport (BGO)' },
-      OSL: { lat: 60.1976, lon: 11.1004, name: 'Oslo Gardermoen (OSL)' },
-      SVG: { lat: 58.8767, lon: 5.6378, name: 'Stavanger Airport (SVG)' },
-      KRS: { lat: 58.2042, lon: 8.0854, name: 'Kristiansand (KRS)' },
-      EDI: { lat: 55.9508, lon: -3.3615, name: 'Edinburgh Airport (EDI)' },
-      GLA: { lat: 55.8719, lon: -4.4331, name: 'Glasgow Airport (GLA)' },
-      GOT: { lat: 57.6628, lon: 12.2798, name: 'Göteborg Landvetter (GOT)' },
-      CPH: { lat: 55.6180, lon: 12.6508, name: 'Kopenhagen (CPH)' },
-      FAE: { lat: 62.0636, lon: -7.2772, name: 'Vágar Airport (FAE)' },
-      KEF: { lat: 63.9850, lon: -22.6056, name: 'Keflavík Airport (KEF)' },
-      PDL: { lat: 37.7412, lon: -25.6979, name: 'Ponta Delgada (PDL)' },
-      FNC: { lat: 32.6979, lon: -16.7745, name: 'Funchal Airport (FNC)' },
-      SPU: { lat: 43.5389, lon: 16.2980, name: 'Split Airport (SPU)' },
-      RIX: { lat: 56.9236, lon: 23.9711, name: 'Riga Airport (RIX)' }
+    // Fahrzeugkategorien für die Check24-Mietwagen-Suche
+    const CAR_CATEGORIES = {
+      suv_mid: { label: 'Kompakt-/Mittelklasse-SUV', examples: 'z. B. Kia Sportage, Renault Symbioz, Renault Rafale' },
+      kombi: { label: 'Kombi / Mittelklasse', examples: 'z. B. VW Golf Variant, Škoda Octavia Combi' },
+      kompakt: { label: 'Kompaktklasse', examples: 'z. B. VW Golf, Seat Leon, Opel Astra' },
+      van: { label: 'Familien-Van / 7-Sitzer', examples: 'z. B. VW Touran, Renault Espace' }
+    };
+
+    // Koordinaten-Nachschlagetabelle für Ziel- und Gabelflughäfen
+    const AIRPORT_COORDS = {
+      LJU: [46.2237, 14.4576],
+      TRS: [45.8275, 13.4722],
+      PUY: [44.8935, 13.9222],
+      LIS: [38.7742, -9.1342],
+      FAO: [37.0144, -7.9659],
+      OPO: [41.2481, -8.6814],
+      BRI: [41.1389, 16.7606],
+      BDS: [40.6576, 17.9470],
+      BES: [48.4479, -4.4185],
+      NTE: [47.1532, -1.6107],
+      RNS: [48.0695, -1.7348],
+      BIO: [43.3011, -2.9106],
+      EAS: [43.3565, -1.7906],
+      SDR: [43.4271, -3.8200],
+      BGO: [60.2934, 5.2181],
+      OSL: [60.1976, 11.1004],
+      SVG: [58.8767, 5.6378],
+      KRS: [58.2042, 8.0854],
+      EDI: [55.9500, -3.3725],
+      GLA: [55.8719, -4.4331],
+      GOT: [57.6628, 12.2798],
+      CPH: [55.6180, 12.6508],
+      FAE: [62.0636, -7.2772],
+      KEF: [63.9850, -22.6056],
+      PDL: [37.7412, -25.6979],
+      FNC: [32.6979, -16.7745],
+      SPU: [43.5389, 16.2980],
+      RIX: [56.9236, 23.9711]
     };
 
     let state = {
@@ -108,6 +117,8 @@
       cashBuffer: 120,
       carOffsetEnabled: true,
       carOffsetDays: 2,
+      carCategory: 'suv_mid',
+      dockCollapsed: false,
       lockEarliestStart: false,
       selectedMatrixCell: { depOff: 0, retOff: 0 },
       expert: { ...DEFAULT_EXPERT }
@@ -493,7 +504,7 @@
         oneWayCarFee: 0,
         tag: 'Gourmet & Natur',
         subtitle: 'San Sebastián, Guggenheim Bilbao & Picos de Europa',
-        bannerSvg: 'mountain',
+        bannerSvg: 'coastal',
         driveKm: 1680,
         driveHours: 17.0,
         baseFlightPerPerson: 336,
@@ -542,11 +553,13 @@
 
     let destinations = [];
     let leafletMap = null;
-    let mapPolylineGroup = null;
-    let mapMarkersGroup = null;
+    let mapRouteLayerGroup = null;
+    let mapMarkerLayerGroup = null;
     let osrmCache = {};
+    let currentRouteContext = null;
     let currentAutoIdeaProfile = null;
-    let activeMapLegIndex = -1; // -1 = gesamte Rundreise im Fokus, >= 0 = gewählte Teilstrecke
+    let activeMapLegIndex = -1; // -1 = Gesamtroute
+    let editStagesDraft = [];
 
     function setElValue(id, val) {
       const el = document.getElementById(id);
@@ -561,6 +574,24 @@
     function setElText(id, text) {
       const el = document.getElementById(id);
       if (el) el.textContent = text;
+    }
+
+    function formatEur(num) {
+      return Math.round(num || 0).toLocaleString('de-DE') + ' €';
+    }
+
+    function copyTextToClipboard(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      ta.remove();
+      return ok;
     }
 
     window.onload = function() {
@@ -582,33 +613,34 @@
       }, 3200);
     }
 
-    function getExpert() {
-      return { ...DEFAULT_EXPERT, ...(state.expert || {}) };
-    }
-
-    function isExpertModified() {
-      const ex = getExpert();
-      return Object.keys(DEFAULT_EXPERT).some(k => Math.abs(Number(ex[k]) - Number(DEFAULT_EXPERT[k])) > 0.001);
-    }
-
     function loadStateAndDestinations() {
       const savedParams = localStorage.getItem(STORAGE_KEY_PARAMS);
       if (savedParams) {
         try {
           const parsed = JSON.parse(savedParams);
-          state = { ...state, ...parsed, expert: { ...DEFAULT_EXPERT, ...(parsed.expert || {}) } };
-          // Migration aus älterem Speicherstand ohne explizite adults/kids
+          state = {
+            ...state,
+            ...parsed,
+            expert: { ...DEFAULT_EXPERT, ...(parsed.expert || {}) }
+          };
           if (typeof parsed.adults !== 'number' || typeof parsed.kids !== 'number') {
-            const preset = GROUPS[state.groupKey] || GROUPS['2_2'];
-            state.adults = preset.adults;
-            state.kids = preset.kids;
+            const g = GROUPS[state.groupKey] || GROUPS['2_2'];
+            state.adults = g.adults;
+            state.kids = g.kids;
           }
         } catch(e) {}
       }
 
       const savedDests = localStorage.getItem(STORAGE_KEY_DESTS);
       if (savedDests) {
-        try { destinations = JSON.parse(savedDests); } catch(e) { destinations = JSON.parse(JSON.stringify(DEFAULT_DESTINATIONS)); }
+        try {
+          destinations = JSON.parse(savedDests);
+          if (!Array.isArray(destinations) || destinations.length === 0) {
+            destinations = JSON.parse(JSON.stringify(DEFAULT_DESTINATIONS));
+          }
+        } catch(e) {
+          destinations = JSON.parse(JSON.stringify(DEFAULT_DESTINATIONS));
+        }
       } else {
         destinations = JSON.parse(JSON.stringify(DEFAULT_DESTINATIONS));
       }
@@ -623,10 +655,12 @@
       setElValue('slider-cash-buffer', state.cashBuffer);
       setElChecked('check-car-offset', state.carOffsetEnabled);
       setElValue('slider-car-offset', state.carOffsetDays);
+      setElValue('select-car-category', state.carCategory || 'suv_mid');
       setElChecked('check-lock-start', state.lockEarliestStart);
 
       updateSliderLabels();
       updateExpertBadge();
+      applyDockCollapsedUI();
     }
 
     function saveState() {
@@ -650,6 +684,8 @@
       state.cashBuffer = 120;
       state.carOffsetEnabled = true;
       state.carOffsetDays = 2;
+      state.carCategory = 'suv_mid';
+      state.dockCollapsed = false;
       state.lockEarliestStart = false;
       state.selectedDestId = 'bretagne';
       state.selectedMatrixCell = { depOff: 0, retOff: 0 };
@@ -667,80 +703,66 @@
       setElValue('slider-daily-food', state.dailyFood);
       setElValue('slider-cash-buffer', state.cashBuffer);
       setElValue('slider-car-offset', state.carOffsetDays);
+      setElValue('select-car-category', state.carCategory);
       updateSliderLabels();
       updateExpertBadge();
+      applyDockCollapsedUI();
       saveState();
       renderAll();
       showToast('Standardziele und Ausgangswerte wurden wiederhergestellt.', 'info');
     }
 
-    // Flexible Reisegruppe (beliebige Kombination aus Erwachsenen & Kindern)
+    function getExpert() {
+      return { ...DEFAULT_EXPERT, ...(state.expert || {}) };
+    }
+
     function getGroupInfo() {
-      const adults = Math.max(1, parseInt(state.adults, 10) || 1);
-      const kids = Math.max(0, parseInt(state.kids, 10) || 0);
+      const adults = Math.max(1, parseInt(state.adults ?? 2, 10) || 1);
+      const kids = Math.max(0, parseInt(state.kids ?? 0, 10) || 0);
+      const exp = getExpert();
+      const rawFoodWeight = (adults * exp.foodAdultWeight) + (kids * exp.foodKidWeight);
+      const multiplier = Math.max(0.35, Math.round(rawFoodWeight * 100) / 100);
       const key = `${adults}_${kids}`;
-      const ex = getExpert();
-
-      // Wenn Standard-Gewichtung aktiv & bekanntes Preset -> exakt kalibrierten Multiplikator nutzen
-      const usesDefaultWeights =
-        Math.abs(ex.foodAdultWeight - DEFAULT_EXPERT.foodAdultWeight) < 0.001 &&
-        Math.abs(ex.foodKidWeight - DEFAULT_EXPERT.foodKidWeight) < 0.001;
-
-      let multiplier;
-      if (usesDefaultWeights && GROUPS[key]) {
-        multiplier = GROUPS[key].multiplier;
-      } else {
-        multiplier = Math.max(0.35, Number((adults * ex.foodAdultWeight + kids * ex.foodKidWeight).toFixed(2)));
-      }
-
-      const label = kids > 0
-        ? `${adults} Erw. + ${kids} ${kids === 1 ? 'Kind' : 'Kinder'}`
-        : `${adults} ${adults === 1 ? 'Erwachsener' : 'Erwachsene'}`;
-
-      return { adults, kids, multiplier, label };
+      const preset = GROUPS[key];
+      const label = preset ? preset.label : `${adults} Erw${kids > 0 ? ' + ' + kids + (kids === 1 ? ' Kind' : ' Kinder') : ''}`;
+      return { adults, kids, total: adults + kids, multiplier, label };
     }
 
     function syncGroupControls() {
-      const adults = Math.max(1, parseInt(state.adults, 10) || 1);
-      const kids = Math.max(0, parseInt(state.kids, 10) || 0);
+      const adults = Math.max(1, parseInt(state.adults ?? 2, 10) || 1);
+      const kids = Math.max(0, parseInt(state.kids ?? 0, 10) || 0);
       const key = `${adults}_${kids}`;
       state.groupKey = GROUPS[key] ? key : 'custom';
-
+      setElValue('group-select', state.groupKey);
       setElText('val-adults-count', String(adults));
       setElText('val-kids-count', String(kids));
-      setElText('val-group-summary', `${adults + kids} Pers.`);
-
-      const sel = document.getElementById('group-select');
-      if (sel) {
-        sel.value = GROUPS[key] ? key : 'custom';
-      }
-    }
-
-    function adjustGroupCount(field, delta) {
-      if (field === 'adults') {
-        state.adults = Math.min(10, Math.max(1, (parseInt(state.adults, 10) || 1) + delta));
-      } else if (field === 'kids') {
-        state.kids = Math.min(10, Math.max(0, (parseInt(state.kids, 10) || 0) + delta));
-      }
-      syncGroupControls();
-      saveState();
-      renderAll();
     }
 
     function updateGroup(val) {
-      if (val === 'custom') return;
-      const preset = GROUPS[val];
-      if (preset) {
+      if (GROUPS[val]) {
+        state.adults = GROUPS[val].adults;
+        state.kids = GROUPS[val].kids;
         state.groupKey = val;
-        state.adults = preset.adults;
-        state.kids = preset.kids;
         syncGroupControls();
         saveState();
         renderAll();
       }
     }
 
-    function getSelectedDestination() { return destinations.find(d => d.id === state.selectedDestId) || destinations[0]; }
+    function adjustPersons(type, delta) {
+      if (type === 'adults') {
+        state.adults = Math.min(8, Math.max(1, (state.adults || 2) + delta));
+      } else {
+        state.kids = Math.min(8, Math.max(0, (state.kids || 0) + delta));
+      }
+      syncGroupControls();
+      saveState();
+      renderAll();
+    }
+
+    function getSelectedDestination() {
+      return destinations.find(d => d.id === state.selectedDestId) || destinations[0];
+    }
 
     function addDaysToDateStr(dateStr, days) {
       const d = new Date((dateStr || '2027-07-12') + 'T12:00:00');
@@ -765,8 +787,7 @@
     function selectOriginAirport(code) {
       if (!ORIGIN_AIRPORTS[code]) return;
       state.originAirport = code;
-      const sel = document.getElementById('select-origin-airport');
-      if (sel) sel.value = code;
+      setElValue('select-origin-airport', code);
       saveState();
       renderAll();
       showToast(`Abflughafen auf ${ORIGIN_AIRPORTS[code].name} (${code}) umgestellt.`, 'info');
@@ -776,8 +797,8 @@
       state.departDate = dateStr;
       state.durationDays = days;
       state.selectedMatrixCell = { depOff: 0, retOff: 0 };
-      document.getElementById('input-depart-date').value = dateStr;
-      document.getElementById('slider-duration').value = days;
+      setElValue('input-depart-date', dateStr);
+      setElValue('slider-duration', days);
       updateSliderLabels();
       toggleFerienModal();
       saveState();
@@ -790,6 +811,8 @@
         state[key] = Boolean(val);
       } else if (key === 'departDate') {
         state.departDate = val || '2027-07-12';
+      } else if (key === 'originAirport') {
+        state.originAirport = val || 'LEJ';
       } else if (typeof state[key] === 'boolean') {
         state[key] = Boolean(val);
       } else {
@@ -815,31 +838,111 @@
       }
     }
 
+    // =========================================================================
+    // ERWEITERTER MODUS (DATENGRUNDLAGE ANPASSEN)
+    // =========================================================================
+    function isExpertModified() {
+      const exp = getExpert();
+      return Object.keys(DEFAULT_EXPERT).some(k => Math.abs((exp[k] ?? 0) - DEFAULT_EXPERT[k]) > 0.001);
+    }
+
+    function updateExpertBadge() {
+      const badge = document.getElementById('expert-modified-dot');
+      if (!badge) return;
+      if (isExpertModified()) badge.classList.remove('hidden');
+      else badge.classList.add('hidden');
+    }
+
+    function syncExpertModalInputs() {
+      const exp = getExpert();
+      setElValue('exp-fuel-l', exp.fuelLPer100);
+      setElText('val-exp-fuel-l', exp.fuelLPer100.toFixed(1) + ' l');
+
+      setElValue('exp-fuel-price', exp.fuelPriceEur);
+      setElText('val-exp-fuel-price', exp.fuelPriceEur.toFixed(2) + ' €');
+
+      setElValue('exp-car-wear', exp.carWearPerKm);
+      setElText('val-exp-car-wear', exp.carWearPerKm.toFixed(2) + ' €/km');
+
+      setElValue('exp-enroute-hotel', exp.enRouteHotelPerNight);
+      setElText('val-exp-enroute-hotel', Math.round(exp.enRouteHotelPerNight) + ' €');
+
+      setElValue('exp-toll-short', exp.tollShort);
+      setElText('val-exp-toll-short', Math.round(exp.tollShort) + ' €');
+
+      setElValue('exp-toll-long', exp.tollLong);
+      setElText('val-exp-toll-long', Math.round(exp.tollLong) + ' €');
+
+      setElValue('exp-wknd-surcharge', exp.weekendFlightSurcharge);
+      setElText('val-exp-wknd-surcharge', '+' + Math.round(exp.weekendFlightSurcharge) + ' €');
+
+      setElValue('exp-midweek-discount', exp.midweekFlightDiscount);
+      setElText('val-exp-midweek-discount', '-' + Math.round(exp.midweekFlightDiscount) + ' €');
+
+      setElValue('exp-kid-flight', Math.round(exp.kidFlightFactor * 100));
+      setElText('val-exp-kid-flight', Math.round(exp.kidFlightFactor * 100) + ' %');
+
+      setElValue('exp-food-adult', Math.round(exp.foodAdultWeight * 100));
+      setElText('val-exp-food-adult', Math.round(exp.foodAdultWeight * 100) + ' %');
+
+      setElValue('exp-food-kid', Math.round(exp.foodKidWeight * 100));
+      setElText('val-exp-food-kid', Math.round(exp.foodKidWeight * 100) + ' %');
+    }
+
+    function openExpertModal() {
+      syncExpertModalInputs();
+      const m = document.getElementById('modal-expert');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+    }
+
+    function closeExpertModal() {
+      const m = document.getElementById('modal-expert');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    }
+
+    function updateExpertParam(key, rawVal, isPercent = false) {
+      if (!state.expert) state.expert = { ...DEFAULT_EXPERT };
+      const num = parseFloat(rawVal);
+      if (isNaN(num)) return;
+      state.expert[key] = isPercent ? (num / 100) : num;
+      syncExpertModalInputs();
+      updateExpertBadge();
+      saveState();
+      renderAll();
+    }
+
+    function resetExpertDefaults() {
+      state.expert = { ...DEFAULT_EXPERT };
+      syncExpertModalInputs();
+      updateExpertBadge();
+      saveState();
+      renderAll();
+      showToast('Datengrundlage auf Sachsen-Standard zurückgesetzt.', 'info');
+    }
+
     function getMatrixPriceDiff(depOff, retOff) {
-      const ex = getExpert();
+      const exp = getExpert();
       const depDate = addDaysToDateStr(state.departDate, depOff);
       const retDate = addDaysToDateStr(state.departDate, state.durationDays - 1 + retOff);
       const depDow = new Date(depDate + 'T12:00:00').getDay();
       const retDow = new Date(retDate + 'T12:00:00').getDay();
 
-      const wknd = Number(ex.weekendFlightSurcharge);
-      const mid = Number(ex.midweekFlightDiscount);
-      const retWknd = Math.round(wknd * 0.86);
-      const retMid = Math.round(mid * 0.88);
+      const wknd = exp.weekendFlightSurcharge;
+      const midw = exp.midweekFlightDiscount;
 
       let diff = 0;
       if (depDow === 5 || depDow === 6) diff += wknd;
-      else if (depDow === 2 || depDow === 3) diff -= mid;
-      if (retDow === 6 || retDow === 0) diff += retWknd;
-      else if (retDow === 2 || retDow === 3) diff -= retMid;
+      else if (depDow === 2 || depDow === 3) diff -= midw;
+      if (retDow === 6 || retDow === 0) diff += Math.round(wknd * 0.86);
+      else if (retDow === 2 || retDow === 3) diff -= Math.round(midw * 0.88);
       return diff;
     }
 
     function calculateDestCost(dest, overrideOriginCode = null) {
       const g = getGroupInfo();
-      const ex = getExpert();
-      const totalPersons = g.adults + g.kids;
-      const effectiveFlightPersons = g.adults + (g.kids * ex.kidFlightFactor);
+      const exp = getExpert();
+      const totalPersons = g.total;
+      const effectiveFlightPersons = g.adults + (g.kids * exp.kidFlightFactor);
       const originCode = overrideOriginCode || state.originAirport || 'LEJ';
       const originInfo = ORIGIN_AIRPORTS[originCode] || ORIGIN_AIRPORTS.LEJ;
 
@@ -852,7 +955,7 @@
       const nights = effectiveDays;
 
       const dateDiff = getMatrixPriceDiff(depOff, retOff);
-      const rawTickets = Math.round((dest.baseFlightPerPerson * effectiveFlightPersons * originInfo.flightFactor) + dateDiff);
+      const rawTickets = Math.max(0, Math.round((dest.baseFlightPerPerson * effectiveFlightPersons * originInfo.flightFactor) + dateDiff));
       const transferCost = originInfo.isHome ? 0 : (state.railAndFlyIncluded ? 0 : (originInfo.parkCost + originInfo.hotelCost));
       const baseFlightTotal = rawTickets + transferCost;
 
@@ -860,37 +963,35 @@
       let carSavings = 0;
       if (state.carOffsetEnabled) {
         carDays = Math.max(1, effectiveDays - state.carOffsetDays);
-        carSavings = state.carOffsetDays * dest.carPerDay;
+        carSavings = Math.max(0, effectiveDays - carDays) * dest.carPerDay;
       }
       const isOpenJaw = (dest.returnIata && dest.returnIata !== dest.iata);
       const appliedOneWayFee = isOpenJaw ? (dest.oneWayCarFee || 0) : 0;
       const carCost = (carDays * dest.carPerDay) + appliedOneWayFee;
 
-      // Hotel-Skalierung flexibel für beliebige Gruppengrößen (Standard 4 Pers. = 1.0)
       let hotelFactor = 1.0;
-      if (totalPersons <= 1) hotelFactor = 0.65;
-      else if (totalPersons === 2) hotelFactor = 0.78;
+      if (totalPersons >= 5) hotelFactor = 1.15 + ((totalPersons - 5) * 0.12);
       else if (totalPersons === 3) hotelFactor = 0.92;
-      else if (totalPersons === 4) hotelFactor = 1.00;
-      else hotelFactor = 1.00 + ((totalPersons - 4) * 0.15);
+      else if (totalPersons === 2) hotelFactor = 0.78;
+      else if (totalPersons === 1) hotelFactor = 0.62;
 
       const hotelTotal = dest.hotelPerNight * nights * hotelFactor;
       const foodTotal = state.dailyFood * effectiveDays * g.multiplier;
       const totalCashA = baseFlightTotal + carCost + hotelTotal + foodTotal + state.cashBuffer;
       const effectiveWithBonusA = totalCashA + (originInfo.isHome ? 0 : state.lejBonus);
 
-      // Variante B: Eigenes Auto ab Leipzig (reine Barkosten anhand Datengrundlage)
+      // Variante B: Eigenes Auto ab Leipzig
       const driveKmRoundtrip = dest.driveKm * 2;
-      const fuelCost = (driveKmRoundtrip / 100) * ex.fuelLPer100 * ex.fuelPriceEur;
-      const tollFerryCost = dest.driveKm > 1500 ? ex.tollLong : ex.tollShort;
-      
+      const fuelCost = (driveKmRoundtrip / 100) * exp.fuelLPer100 * exp.fuelPriceEur;
+      const tollFerryCost = dest.driveKm > 1500 ? exp.tollLong : exp.tollShort;
+
       let travelDaysLost = 0;
       if (dest.driveHours > 19) travelDaysLost = 4;
       else if (dest.driveHours >= 10.5) travelDaysLost = 2;
       else travelDaysLost = 1;
 
-      const enRouteHotels = travelDaysLost * ex.enRouteHotelPerNight;
-      const carOwnWear = driveKmRoundtrip * ex.carWearPerKm;
+      const enRouteHotels = travelDaysLost * exp.enRouteHotelPerNight;
+      const carOwnWear = driveKmRoundtrip * exp.carWearPerKm;
       const totalCashB = fuelCost + tollFerryCost + enRouteHotels + carOwnWear + hotelTotal + foodTotal + state.cashBuffer;
 
       return {
@@ -904,10 +1005,15 @@
         rawTickets,
         transferCost,
         baseFlightTotal,
+        carDays,
         carCost,
         carSavings,
         hotelTotal,
         foodTotal,
+        fuelCost,
+        tollFerryCost,
+        enRouteHotels,
+        carOwnWear,
         totalCashA,
         effectiveWithBonusA,
         totalCashB,
@@ -948,7 +1054,7 @@
       return list;
     }
 
-    // RENDER REISEZIEL-KACHELN + DIE "+ EIGENES LAND / REISEZIEL ERGÄNZEN"-KACHEL
+    // RENDER REISEZIEL-KACHELN IM WARMEN PAPERCUT-DESIGN + "+ EIGENES LAND / REISEZIEL ERGÄNZEN"-KACHEL
     function renderDestinationsGrid() {
       const grid = document.getElementById('destinations-grid');
       if (!grid) return;
@@ -960,62 +1066,90 @@
       filtered.forEach(dest => {
         const calc = calculateDestCost(dest);
         const isSelected = dest.id === state.selectedDestId;
+        const perPersonPerDay = Math.round(calc.totalCashA / Math.max(1, calc.totalPersons * calc.days));
+        const preferCar = (calc.totalCashB < calc.totalCashA && dest.driveHours <= 15);
+        const recBadgeHtml = preferCar
+          ? `<span class="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold tracking-wide">🚗 AUTO AB LEJ EMPF.</span>`
+          : `<span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-extrabold tracking-wide">✈️ FLUG EMPF.</span>`;
+
+        const flightRouteText = calc.isOpenJaw
+          ? `${dest.iata} / ${dest.returnIata} Gabelflug`
+          : `${dest.airportName ? dest.airportName.replace(/\s*Airport/i, '') : dest.iata} Hin & Rück`;
 
         const card = document.createElement('div');
         card.className = `bg-white rounded-2xl border transition cursor-pointer overflow-hidden flex flex-col justify-between relative group ${
-          isSelected ? 'card-selected border-indigo-600 bg-indigo-50/10' : 'border-slate-200 hover:border-indigo-300 hover:shadow-md'
+          isSelected ? 'card-selected border-indigo-500 ring-1 ring-indigo-500/30 shadow-md' : 'border-slate-200/90 hover:border-indigo-300 hover:shadow-md'
         }`;
         card.onclick = () => selectDestination(dest.id);
 
         card.innerHTML = `
           <div>
             <!-- ENTFERNEN-BUTTON OBEN RECHTS -->
-            <button onclick="removeDestination(event, '${dest.id}')" title="Ziel aus Vergleich entfernen" class="absolute top-2.5 right-2.5 z-20 w-6 h-6 rounded-full bg-slate-900/60 hover:bg-red-600 text-white text-xs font-bold flex items-center justify-center opacity-80 hover:opacity-100 transition">
+            <button onclick="removeDestination(event, '${dest.id}')" title="Ziel aus Vergleich entfernen" class="absolute top-2.5 right-2.5 z-20 w-6 h-6 rounded-full bg-slate-800/55 hover:bg-red-600 text-white text-xs font-bold flex items-center justify-center backdrop-blur-sm transition">
               &times;
             </button>
 
-            <!-- PAPERCUT SVG BANNER -->
-            <div class="h-24 bg-gradient-to-r from-sky-700 via-indigo-700 to-slate-800 relative overflow-hidden p-3 flex flex-col justify-between text-white">
-              <div class="flex items-center space-x-1.5 z-10 pr-7">
-                <span class="px-2 py-0.5 rounded bg-black/30 backdrop-blur-md text-[10px] font-bold uppercase">${dest.country}</span>
-                <span class="px-2 py-0.5 rounded bg-amber-400 text-amber-950 font-black text-[11px] shadow">${Math.round(calc.totalCashA)} €</span>
-              </div>
-              
-              <div class="absolute inset-0 opacity-20 pointer-events-none flex items-end justify-end p-2">
-                ${getPapercutSvg(dest.bannerSvg)}
-              </div>
-
-              <div class="z-10">
-                <h3 class="font-black text-sm tracking-tight text-white drop-shadow">${dest.name}</h3>
-                <p class="text-[10px] text-sky-200 truncate">${dest.subtitle}</p>
-              </div>
+            <!-- WARMES PAPERCUT SVG BANNER -->
+            <div class="h-24 w-full relative overflow-hidden bg-slate-100">
+              ${getPapercutSvg(dest.bannerSvg)}
             </div>
 
-            <!-- CARD BODY -->
-            <div class="p-4 space-y-2 text-xs">
-              <div class="flex justify-between items-center text-slate-600">
-                <span>Flug p.P. (LEJ):</span>
-                <span class="font-bold text-slate-900">${dest.baseFlightPerPerson} €</span>
+            <!-- CARD BODY (HELLER, AUFGERÄUMTER PAPERCUT-STIL) -->
+            <div class="p-4 space-y-3">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-extrabold tracking-wide uppercase">SCHÄTZUNG</span>
+                ${recBadgeHtml}
               </div>
-              <div class="flex justify-between items-center text-slate-600">
-                <span>Mietwagen / Tag:</span>
-                <span class="font-bold text-slate-900">${dest.carPerDay} €</span>
+
+              <div>
+                <h3 class="font-black text-[15px] tracking-tight text-slate-900 leading-snug">${dest.name}</h3>
+                <p class="text-[11px] text-slate-500 mt-0.5 truncate">
+                  🛫 ${flightRouteText} • 🌡️ ${dest.tempAir}°C (Wasser ${dest.tempWater}°C)
+                </p>
               </div>
-              <div class="flex justify-between items-center text-slate-600">
-                <span>Fahrstrecke ab Leipzig:</span>
-                <span class="font-bold text-slate-900">${dest.driveKm} km (${dest.driveHours}h)</span>
+
+              <!-- HELLE PREIS-BOX -->
+              <div class="rounded-xl bg-slate-50/90 border border-slate-200/80 px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <div>
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">GESAMT (${calc.totalPersons} PERS.)</div>
+                  <div class="text-xl font-black text-indigo-600 tracking-tight leading-tight mt-0.5">${formatEur(calc.totalCashA)}</div>
+                </div>
+                <div class="text-right">
+                  <div class="text-xs font-extrabold text-slate-800">${perPersonPerDay} € / Pers. / Tag</div>
+                  <div class="text-[11px] text-slate-500 mt-0.5">${dest.driveKm.toLocaleString('de-DE')} km ab LEJ</div>
+                </div>
+              </div>
+
+              <!-- 2x2 KOSTENAUFSCHLÜSSELUNG -->
+              <div class="grid grid-cols-2 gap-x-4 gap-y-1.5 text-[11px] pt-0.5">
+                <div class="flex justify-between items-center">
+                  <span class="text-slate-500">Flüge + Zug:</span>
+                  <span class="font-bold text-slate-900">${formatEur(calc.baseFlightTotal)}</span>
+                </div>
+                <div class="flex justify-between items-center">
+                  <span class="text-slate-500">Mietwagen:</span>
+                  <span class="font-bold text-slate-900">${formatEur(calc.carCost)}</span>
+                </div>
+                <div class="flex justify-between items-center">
+                  <span class="text-slate-500">Unterkünfte:</span>
+                  <span class="font-bold text-slate-900">${formatEur(calc.hotelTotal)}</span>
+                </div>
+                <div class="flex justify-between items-center">
+                  <span class="text-slate-500">Verpfl. + Bar:</span>
+                  <span class="font-bold text-slate-900">${formatEur(calc.foodTotal + state.cashBuffer)}</span>
+                </div>
               </div>
             </div>
           </div>
 
           <!-- CARD FOOTER -->
-          <div class="p-3 bg-slate-50 border-t border-slate-100 flex items-center justify-between text-xs">
-            <span class="text-[11px] font-bold text-slate-500">${state.originAirport} → ${dest.iata}${calc.isOpenJaw ? ' / ' + dest.returnIata : ''}</span>
+          <div class="px-4 py-2.5 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between text-xs">
+            <span class="text-[11px] font-medium text-slate-500">${calc.carDays} Mietwagentage vor Ort</span>
             <div class="flex items-center space-x-2">
-              <a href="https://www.google.com/travel/flights?q=Flights%20from%20${state.originAirport}%20to%20${dest.iata}%20on%20${addDaysToDateStr(state.departDate, calc.depOff)}" target="_blank" onclick="event.stopPropagation()" class="px-2.5 py-1 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-800 font-bold text-[11px]">
+              <a href="https://www.google.com/travel/flights?q=Flights%20from%20${state.originAirport}%20to%20${dest.iata}%20on%20${addDaysToDateStr(state.departDate, calc.depOff)}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="px-2 py-0.5 rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-700 border border-sky-200/70 font-bold text-[10px] transition">
                 ✈️ Flüge ↗
               </a>
-              ${isSelected ? '<span class="text-indigo-600 font-extrabold">● Aktiv</span>' : '<span class="text-slate-400 font-semibold">Details →</span>'}
+              ${isSelected ? '<span class="text-indigo-600 font-extrabold text-[11px]">● Im Detailplaner aktiv</span>' : '<span class="text-indigo-600 hover:text-indigo-800 font-bold text-[11px]">Details &amp; Karte →</span>'}
             </div>
           </div>
         `;
@@ -1026,7 +1160,7 @@
       // "+ EIGENES LAND / REISEZIEL ERGÄNZEN" KACHEL
       const addCard = document.createElement('div');
       addCard.onclick = () => openAddModal();
-      addCard.className = 'rounded-2xl border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/40 transition cursor-pointer p-6 flex flex-col items-center justify-center text-center min-h-[235px] group';
+      addCard.className = 'rounded-2xl border-2 border-dashed border-indigo-200 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/40 transition cursor-pointer p-6 flex flex-col items-center justify-center text-center min-h-[280px] group';
       addCard.innerHTML = `
         <div class="w-12 h-12 rounded-full bg-indigo-100 group-hover:bg-indigo-200 text-indigo-600 text-2xl font-extrabold flex items-center justify-center mb-3 transition">
           +
@@ -1048,14 +1182,13 @@
       destinations = destinations.filter(d => d.id !== id);
       if (state.selectedDestId === id) {
         state.selectedDestId = destinations[0].id;
+        activeMapLegIndex = -1;
       }
-      activeMapLegIndex = -1;
       saveState();
       renderAll();
       showToast('Reiseziel aus dem Vergleich entfernt.', 'info');
     }
 
-    // INTERAKTIVES IDEEN-RADAR MIT DIREKT-ÜBERNAHME & GOOGLE FLIGHTS LINK
     function renderRadarSection() {
       const grid = document.getElementById('radar-cards-grid');
       if (!grid) return;
@@ -1077,7 +1210,7 @@
           </div>
 
           <div class="pt-2.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span class="text-slate-500 font-semibold">Richtwert: <strong class="text-slate-900">${Math.round(calc.totalCashA)} €</strong></span>
+            <span class="text-slate-500 font-semibold">Richtwert: <strong class="text-slate-900">${formatEur(calc.totalCashA)}</strong></span>
             <div class="flex items-center space-x-1.5">
               <a href="https://www.google.com/travel/flights?q=Flights%20from%20${state.originAirport}%20to%20${idea.iata}" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[11px]">
                 ✈️ Flüge ↗
@@ -1108,11 +1241,6 @@
     function selectDestination(id) {
       state.selectedDestId = id;
       activeMapLegIndex = -1;
-      const dest = getSelectedDestination();
-      if (!dest.returnIata) {
-        dest.returnIata = dest.iata;
-        dest.returnAirportName = dest.airportName;
-      }
       saveState();
       renderAll();
     }
@@ -1125,16 +1253,16 @@
       const actualDepDate = addDaysToDateStr(state.departDate, calc.depOff);
       const actualRetDate = addDaysToDateStr(state.departDate, state.durationDays - 1 + calc.retOff);
 
-      setElText('kpi-total-cost', Math.round(calc.totalCashA) + ' €');
-      setElText('kpi-per-person', Math.round(calc.totalCashA / calc.totalPersons) + ' €/P.');
+      setElText('kpi-total-cost', formatEur(calc.totalCashA));
+      setElText('kpi-per-person', Math.round(calc.totalCashA / Math.max(1, calc.totalPersons)) + ' €/P.');
       setElText('kpi-dest-name', `${dest.name} (${calc.days} Tage)`);
-      
-      setElText('kpi-flight-cost', calc.baseFlightTotal + ' €');
+
+      setElText('kpi-flight-cost', formatEur(calc.baseFlightTotal));
       setElText('kpi-flight-airport', `${calc.originCode} → ${dest.iata}`);
       setElText('kpi-flight-dates', `${formatDateShort(actualDepDate)} – ${formatDateShort(actualRetDate)} (${calc.transferCost > 0 ? '+' + calc.transferCost + ' € Zubringer' : 'inkl. Zubringer'})`);
-      setElText('kpi-stay-car', Math.round(calc.hotelTotal + calc.carCost) + ' €');
+      setElText('kpi-stay-car', formatEur(calc.hotelTotal + calc.carCost));
       setElText('kpi-car-savings', state.carOffsetEnabled ? `-${calc.carSavings} € Versatz` : 'Ab Tag 1');
-      setElText('kpi-stay-detail', `${calc.days} Nächte + Mietwagen`);
+      setElText('kpi-stay-detail', `${calc.days} Nächte + ${calc.carDays}T Auto`);
 
       if (calc.originInfo.isHome) {
         setElText('kpi-lej-title', 'LEJ-Komfortbonus');
@@ -1157,10 +1285,124 @@
       }
 
       rebuildAirportDropdowns(dest);
+      renderCheck24Box(dest, calc);
       renderMatrixAndAdvisor(dest, calc);
       renderAirportComparisons(dest);
       renderSystemComparison(dest, calc);
       renderMapAndStages(dest);
+      renderFloatingDock(dest, calc);
+    }
+
+    // =========================================================================
+    // CHECK24 MIETWAGEN-INTEGRATION (INKL. SUV-KLASSE & MIETWAGEN-VERSATZ)
+    // =========================================================================
+    function getCheck24BookingDetails(dest, calc) {
+      const actualDepDate = addDaysToDateStr(state.departDate, calc.depOff);
+      const actualRetDate = addDaysToDateStr(state.departDate, state.durationDays - 1 + calc.retOff);
+      const pickupOffset = state.carOffsetEnabled ? Math.min(state.carOffsetDays, Math.max(0, calc.days - 1)) : 0;
+      const pickupDate = addDaysToDateStr(actualDepDate, pickupOffset);
+      const returnDate = actualRetDate;
+      const cat = CAR_CATEGORIES[state.carCategory] || CAR_CATEGORIES.suv_mid;
+      const pickupAirport = dest.airportName || `${dest.iata} Airport`;
+      const returnAirport = calc.isOpenJaw ? (dest.returnAirportName || `${dest.returnIata} Airport`) : pickupAirport;
+
+      return {
+        pickupDate,
+        returnDate,
+        carDays: calc.carDays,
+        pickupAirport,
+        returnAirport,
+        isOpenJaw: calc.isOpenJaw,
+        categoryLabel: cat.label,
+        categoryExamples: cat.examples,
+        check24Url: 'https://mietwagen.check24.de/mietwagen-am-flughafen'
+      };
+    }
+
+    function updateCarCategory(val) {
+      state.carCategory = CAR_CATEGORIES[val] ? val : 'suv_mid';
+      saveState();
+      const dest = getSelectedDestination();
+      if (dest) {
+        const calc = calculateDestCost(dest);
+        renderCheck24Box(dest, calc);
+      }
+    }
+
+    function renderCheck24Box(dest, calc) {
+      const info = getCheck24BookingDetails(dest, calc);
+      setElValue('select-car-category', state.carCategory || 'suv_mid');
+      setElText('check24-dates-summary', `${formatDateWithWeekday(info.pickupDate)} → ${formatDateWithWeekday(info.returnDate)} (${info.carDays} Miettage${state.carOffsetEnabled ? ', inkl. +' + state.carOffsetDays + 'T Versatz' : ''})`);
+      setElText('check24-station-summary', info.isOpenJaw
+        ? `Abholung: ${info.pickupAirport} • Rückgabe: ${info.returnAirport} (Einwegmiete)`
+        : `Abholung & Rückgabe: ${info.pickupAirport}`);
+      setElText('check24-cat-examples', `${info.categoryExamples} • Empfohlen: Voll/Voll, ohne SB, unbegrenzte km`);
+    }
+
+    function copyCheck24Summary() {
+      const dest = getSelectedDestination();
+      if (!dest) return;
+      const calc = calculateDestCost(dest);
+      const info = getCheck24BookingDetails(dest, calc);
+      const text = [
+        `Check24 Mietwagen-Suche (${dest.name})`,
+        `Abholung: ${info.pickupAirport} am ${formatDateWithWeekday(info.pickupDate)}`,
+        `Rückgabe: ${info.returnAirport} am ${formatDateWithWeekday(info.returnDate)} (${info.carDays} Tage)`,
+        `Kategorie: ${info.categoryLabel} (${info.categoryExamples})`,
+        `Filter: Tankregelung Voll/Voll, Vollkasko ohne Selbstbeteiligung, unbegrenzte Kilometer`
+      ].join('\n');
+
+      if (copyTextToClipboard(text)) {
+        showToast('Check24-Eckdaten (Flughafen, Daten & SUV-Klasse) kopiert!', 'success');
+      } else {
+        showToast('Kopieren fehlgeschlagen – bitte manuell ablesen.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // MITSCROLLENDES INFO-DOCK (DESKTOP: FLOATING-KARTE / MOBIL: BOTTOM-BAR)
+    // =========================================================================
+    function toggleFloatingDock() {
+      state.dockCollapsed = !state.dockCollapsed;
+      saveState();
+      applyDockCollapsedUI();
+    }
+
+    function applyDockCollapsedUI() {
+      const bodyEl = document.getElementById('floating-dock-body');
+      const btnEl = document.getElementById('floating-dock-toggle-btn');
+      if (!bodyEl || !btnEl) return;
+      if (state.dockCollapsed) {
+        bodyEl.classList.add('hidden');
+        btnEl.textContent = '▲ Aufklappen';
+      } else {
+        bodyEl.classList.remove('hidden');
+        btnEl.textContent = '▼ Einklappen';
+      }
+    }
+
+    function renderFloatingDock(dest, calc) {
+      const actualDepDate = addDaysToDateStr(state.departDate, calc.depOff);
+      const actualRetDate = addDaysToDateStr(state.departDate, state.durationDays - 1 + calc.retOff);
+      const g = getGroupInfo();
+
+      setElText('dock-dest-name', dest.name);
+      setElText('dock-total-price', formatEur(calc.totalCashA));
+      setElText('dock-meta-line', `${formatDateShort(actualDepDate)}–${formatDateShort(actualRetDate)} (${calc.days}T) • ${g.label} • ${calc.originCode}→${dest.iata}`);
+      setElText('dock-per-person', `${Math.round(calc.totalCashA / Math.max(1, calc.totalPersons))} €/Pers.`);
+
+      const flBtn = document.getElementById('dock-btn-flights');
+      if (flBtn) {
+        flBtn.href = `https://www.google.com/travel/flights?q=Flights%20from%20${calc.originCode}%20to%20${dest.iata}%20on%20${actualDepDate}%20return%20${actualRetDate}`;
+      }
+      const rtBtn = document.getElementById('dock-btn-route');
+      if (rtBtn) {
+        const startPointLabel = `${dest.airportName || dest.iata} Airport (${dest.iata})`;
+        const retIata = dest.returnIata || dest.iata;
+        const endPointLabel = `${dest.returnAirportName || dest.airportName || retIata} Airport (${retIata})`;
+        const waypointNames = dest.stages.map(s => s.name);
+        rtBtn.href = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(startPointLabel)}&destination=${encodeURIComponent(endPointLabel)}&waypoints=${encodeURIComponent(waypointNames.join('|'))}&travelmode=driving`;
+      }
     }
 
     function rebuildAirportDropdowns(dest) {
@@ -1206,6 +1448,7 @@
         dest.oneWayCarFee = 0;
       }
 
+      activeMapLegIndex = -1;
       saveState();
       renderAll();
     }
@@ -1222,6 +1465,7 @@
         dest.oneWayCarFee = 0;
       }
 
+      activeMapLegIndex = -1;
       saveState();
       renderAll();
     }
@@ -1244,15 +1488,17 @@
       const headerRow = document.getElementById('matrix-header-row');
       const body = document.getElementById('matrix-body');
       if (!headerRow || !body) return;
-      
-      headerRow.innerHTML = `<th class="p-2 text-slate-400 font-medium">Hin (${calc.originCode}) ↓ / Rück →</th>`;
+
+      setElChecked('check-lock-start', state.lockEarliestStart);
+
+      headerRow.innerHTML = `<th class="p-2 text-slate-400 font-medium text-xs">Hin (${calc.originCode}) ↓ / Rück →</th>`;
       body.innerHTML = '';
 
       const offsets = [-3, -2, -1, 0, 1, 2, 3];
       const wds = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
       const g = getGroupInfo();
-      const ex = getExpert();
-      const effectiveFlightPersons = g.adults + (g.kids * ex.kidFlightFactor);
+      const exp = getExpert();
+      const effectiveFlightPersons = g.adults + (g.kids * exp.kidFlightFactor);
       const baseTickets = Math.round(dest.baseFlightPerPerson * effectiveFlightPersons * calc.originInfo.flightFactor) + calc.transferCost;
 
       offsets.forEach(r => {
@@ -1282,7 +1528,7 @@
           const resultingDays = state.durationDays + (r - d);
 
           const priceDiff = getMatrixPriceDiff(d, r);
-          const comboPrice = baseTickets + priceDiff;
+          const comboPrice = Math.max(0, baseTickets + priceDiff);
           const zeroDiff = getMatrixPriceDiff(0, 0);
 
           let badge = '';
@@ -1337,7 +1583,7 @@
     }
 
     function toggleLockStart(checked) {
-      state.lockEarliestStart = checked;
+      state.lockEarliestStart = Boolean(checked);
       saveState();
       renderAll();
     }
@@ -1353,284 +1599,302 @@
     }
 
     function renderSystemComparison(dest, calc) {
-      setElText('var-a-price', Math.round(calc.totalCashA) + ' €');
-      setElText('var-b-price', Math.round(calc.totalCashB) + ' €');
-      setElText('var-a-days-label', `• Volle ${calc.days} Tage Urlaub direkt in der Zielregion`);
+      setElText('var-a-price', formatEur(calc.totalCashA));
+      setElText('var-b-price', formatEur(calc.totalCashB));
+      setElText('var-a-days-label', `• Volle ${calc.days} Tage Urlaub direkt in der Zielregion (${calc.carDays} Mietwagentage vor Ort)`);
+
+      const diff = Math.round(calc.totalCashB - calc.totalCashA);
+      const cardA = document.getElementById('sys-card-a');
+      const cardB = document.getElementById('sys-card-b');
+      const badgeA = document.getElementById('var-a-rec-badge');
+      const badgeB = document.getElementById('var-b-rec-badge');
+      const subB = document.getElementById('var-b-cost-detail');
+
+      if (subB) {
+        subB.textContent = `• inkl. Sprit (${formatEur(calc.fuelCost)}), Maut/Fähre (${formatEur(calc.tollFerryCost)}) & Zwischenübernachtungen (${formatEur(calc.enRouteHotels)})`;
+      }
+
+      const preferFlight = (diff >= 0 || dest.driveHours > 15);
+      if (cardA && cardB && badgeA && badgeB) {
+        if (preferFlight) {
+          cardA.className = 'p-4 rounded-2xl bg-indigo-50/70 border-2 border-indigo-400 shadow-sm space-y-2 transition';
+          cardB.className = 'p-4 rounded-2xl bg-white border border-slate-200 space-y-2 transition';
+          badgeA.className = 'px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold';
+          badgeA.textContent = diff > 0 ? `✓ Empfohlen (${formatEur(diff)} günstiger)` : '✓ Empfohlen (Zeitvorteil)';
+          badgeB.className = 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold';
+          badgeB.textContent = diff > 0 ? `+${formatEur(diff)} teurer` : `${formatEur(Math.abs(diff))} günstiger`;
+        } else {
+          cardA.className = 'p-4 rounded-2xl bg-white border border-slate-200 space-y-2 transition';
+          cardB.className = 'p-4 rounded-2xl bg-emerald-50/70 border-2 border-emerald-400 shadow-sm space-y-2 transition';
+          badgeA.className = 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold';
+          badgeA.textContent = `+${formatEur(Math.abs(diff))} teurer`;
+          badgeB.className = 'px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold';
+          badgeB.textContent = `✓ Auto-Tipp (${formatEur(Math.abs(diff))} günstiger)`;
+        }
+      }
 
       const badge = document.getElementById('var-b-fact-badge');
       if (!badge) return;
       if (calc.travelDaysLost > 0) {
-        badge.textContent = `⚠️ Zeitfaktor: ${calc.travelDaysLost} reine Fahrtage (Hin & Rück) gehen von der Urlaubszeit vor Ort ab.`;
-        badge.className = "p-2.5 rounded-lg bg-red-500/20 border border-red-500/30 text-red-200 text-xs font-bold";
+        badge.textContent = `⚠️ Zeitfaktor: ${calc.travelDaysLost} reine Fahrtage (Hin & Rück) gehen von der Urlaubszeit vor Ort ab (${dest.driveKm.toLocaleString('de-DE')} km / ca. ${dest.driveHours} Std. pro Weg).`;
+        badge.className = "p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold";
       } else {
-        badge.textContent = `✓ Entpannte Fahrtzeit (< 10 Stunden pro Strecke).`;
-        badge.className = "p-2.5 rounded-lg bg-emerald-500/20 border border-emerald-500/30 text-emerald-200 text-xs font-bold";
+        badge.textContent = `✓ Entspannte Fahrtzeit (< 10 Stunden pro Strecke).`;
+        badge.className = "p-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold";
       }
     }
 
-    // Hilfsfunktion: Erstellt die vollständige Wegpunkt-Kette (Ankunft-Flughafen -> Etappen -> Rückflug-Flughafen)
-    function buildFullRouteNodes(dest) {
+    // =========================================================================
+    // INTERAKTIVE LEAFLET-KARTE + ECHTE OSRM-STRASSENROUTE (ESRI-LAYER OHNE KEY)
+    // =========================================================================
+    function buildFullRouteContext(dest) {
+      const stages = dest.stages || [];
+      const arrCoords = AIRPORT_COORDS[dest.iata] || (stages[0] ? [stages[0].lat, stages[0].lon] : [48.5, 9.0]);
+      const retIata = dest.returnIata || dest.iata;
+      const retCoords = AIRPORT_COORDS[retIata] || arrCoords;
+
+      const arrLabel = `${dest.airportName || dest.iata} Airport (${dest.iata})`;
+      const retLabel = `${dest.returnAirportName || dest.airportName || retIata} Airport (${retIata})`;
+
       const nodes = [];
-      const arrCode = dest.iata;
-      const retCode = dest.returnIata || dest.iata;
-      const arrCoord = DEST_AIRPORT_COORDS[arrCode];
-      const retCoord = DEST_AIRPORT_COORDS[retCode];
+      nodes.push({
+        type: 'arrival',
+        label: arrLabel,
+        short: dest.iata,
+        lat: arrCoords[0],
+        lon: arrCoords[1],
+        info: 'Ankunftsflughafen & Mietwagen-Abholung'
+      });
 
-      if (arrCoord) {
-        nodes.push({
-          type: 'airport_start',
-          badge: arrCode,
-          name: `${dest.airportName || arrCoord.name} (Ankunft)`,
-          lat: arrCoord.lat,
-          lon: arrCoord.lon,
-          highlights: 'Mietwagen-Übernahme & Start der Rundreise'
-        });
-      }
-
-      dest.stages.forEach((st, idx) => {
+      stages.forEach((st, idx) => {
         nodes.push({
           type: 'stage',
-          stageIndex: idx,
-          badge: String(idx + 1),
-          name: st.name,
-          nights: st.nights,
+          stageNum: idx + 1,
+          label: st.name,
+          short: `Etappe ${idx + 1}`,
           lat: st.lat,
           lon: st.lon,
-          highlights: st.routeStops || 'Malerische Landschaft'
+          nights: st.nights,
+          info: st.routeStops || 'Urlaubsetappe'
         });
       });
 
-      if (retCoord) {
-        nodes.push({
-          type: 'airport_end',
-          badge: retCode,
-          name: `${dest.returnAirportName || retCoord.name} (Abflug)`,
-          lat: retCoord.lat,
-          lon: retCoord.lon,
-          highlights: 'Mietwagen-Rückgabe & Rückflug'
+      nodes.push({
+        type: 'return',
+        label: retLabel,
+        short: retIata,
+        lat: retCoords[0],
+        lon: retCoords[1],
+        info: 'Rückflughafen & Mietwagen-Rückgabe'
+      });
+
+      const legs = [];
+      for (let i = 0; i < nodes.length - 1; i++) {
+        const from = nodes[i];
+        const to = nodes[i + 1];
+        let pillLabel = `${from.short} → ${to.short}`;
+        if (i === 0) pillLabel = `🛬 ${dest.iata} → Etappe 1`;
+        else if (i === nodes.length - 2) pillLabel = `Etappe ${stages.length} → 🛫 ${retIata}`;
+        else pillLabel = `Etappe ${i} → Etappe ${i + 1}`;
+
+        legs.push({
+          index: i,
+          pillLabel,
+          from,
+          to,
+          highlights: to.type === 'stage' ? to.info : 'Rückfahrt zum Abflughafen'
         });
       }
 
-      return nodes;
+      return { dest, nodes, legs, arrLabel, retLabel };
     }
 
-    function createLeafletNumberedIcon(badgeText, bgClass) {
+    function createColoredMarkerIcon(bgHex, text) {
       return L.divIcon({
         className: 'custom-route-marker',
-        html: `<div class="w-7 h-7 rounded-full ${bgClass} text-white font-black text-[11px] flex items-center justify-center shadow-md border-2 border-white">${badgeText}</div>`,
+        html: `<div style="width:28px;height:28px;border-radius:9999px;background:${bgHex};color:#fff;font-weight:900;font-size:12px;display:flex;align-items:center;justify-content:center;border:2.5px solid #fff;box-shadow:0 3px 8px rgba(15,23,42,0.35);">${text}</div>`,
         iconSize: [28, 28],
         iconAnchor: [14, 14],
         popupAnchor: [0, -14]
       });
     }
 
-    function renderMapAndStages(dest) {
+    function ensureLeafletMap(centerLat, centerLon) {
       const mapEl = document.getElementById('leaflet-map');
-      const nodes = buildFullRouteNodes(dest);
+      if (!mapEl || typeof L === 'undefined') return false;
 
-      if (mapEl && typeof L !== 'undefined' && nodes.length > 0) {
-        if (!leafletMap) {
-          leafletMap = L.map('leaflet-map', { zoomControl: true }).setView([nodes[0].lat, nodes[0].lon], 7);
-          const esriStreet = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
-            attribution: 'Tiles &copy; Esri | Routing: OSRM',
-            maxZoom: 18
-          }).addTo(leafletMap);
+      if (!leafletMap) {
+        leafletMap = L.map('leaflet-map', { zoomControl: true }).setView([centerLat, centerLon], 7);
 
-          const esriTopo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
-            attribution: 'Tiles &copy; Esri | Routing: OSRM',
-            maxZoom: 18
-          });
-
-          const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
-            attribution: 'Tiles &copy; Esri | Routing: OSRM',
-            maxZoom: 18
-          });
-
-          L.control.layers(
-            {
-              'Straßenkarte': esriStreet,
-              'Topografie & Natur': esriTopo,
-              'Satellit': esriSat
-            },
-            {},
-            { position: 'topright' }
-          ).addTo(leafletMap);
-
-          mapPolylineGroup = L.layerGroup().addTo(leafletMap);
-          mapMarkersGroup = L.layerGroup().addTo(leafletMap);
-        } else {
-          mapPolylineGroup.clearLayers();
-          mapMarkersGroup.clearLayers();
-          setTimeout(() => leafletMap.invalidateSize(), 50);
-        }
-
-        const boundsPts = [];
-        nodes.forEach((node) => {
-          const isAirport = node.type === 'airport_start' || node.type === 'airport_end';
-          const bgClass = node.type === 'airport_start'
-            ? 'bg-emerald-600'
-            : node.type === 'airport_end'
-              ? 'bg-amber-600'
-              : 'bg-indigo-600';
-
-          const marker = L.marker([node.lat, node.lon], {
-            icon: createLeafletNumberedIcon(isAirport ? '✈' : node.badge, bgClass)
-          }).addTo(mapMarkersGroup);
-
-          const popupTitle = isAirport ? `<b>${node.name}</b>` : `<b>Etappe ${node.badge}: ${node.name}</b> (${node.nights} Nächte)`;
-          marker.bindPopup(`${popupTitle}<br><span style="font-size:11px;color:#475569;">${node.highlights}</span>`);
-          boundsPts.push([node.lat, node.lon]);
+        const esriStreet = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri | Routing: OSRM',
+          maxZoom: 18
+        });
+        const esriTopo = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri | Routing: OSRM',
+          maxZoom: 18
+        });
+        const esriSat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+          attribution: 'Tiles &copy; Esri | Routing: OSRM',
+          maxZoom: 18
         });
 
-        if (boundsPts.length > 0) {
-          leafletMap.fitBounds(L.latLngBounds(boundsPts), { padding: [36, 36] });
-        }
+        esriStreet.addTo(leafletMap);
+        L.control.layers({
+          '🗺️ Straßenkarte': esriStreet,
+          '🏔️ Topografie & Natur': esriTopo,
+          '🛰️ Satellit': esriSat
+        }, null, { position: 'topright' }).addTo(leafletMap);
+
+        mapRouteLayerGroup = L.layerGroup().addTo(leafletMap);
+        mapMarkerLayerGroup = L.layerGroup().addTo(leafletMap);
       }
 
-      renderGoogleMapsRoutePreview(dest, nodes);
-      fetchOSRMRouteAndDraw(dest, nodes);
+      setTimeout(() => { if (leafletMap) leafletMap.invalidateSize(); }, 80);
+      return true;
     }
 
-    function buildLegsFromNodes(dest, nodes) {
-      const legs = [];
-      for (let i = 0; i < nodes.length - 1; i++) {
-        const fromNode = nodes[i];
-        const toNode = nodes[i + 1];
-        let shortLabel = '';
-        if (fromNode.type === 'airport_start') {
-          shortLabel = `🛬 ${dest.iata} → Etappe 1`;
-        } else if (toNode.type === 'airport_end') {
-          shortLabel = `Etappe ${fromNode.badge} → 🛫 ${dest.returnIata || dest.iata}`;
-        } else {
-          shortLabel = `Etappe ${fromNode.badge} → Etappe ${toNode.badge}`;
-        }
+    function renderMapAndStages(dest) {
+      currentRouteContext = buildFullRouteContext(dest);
+      const { nodes, legs, arrLabel, retLabel } = currentRouteContext;
 
-        legs.push({
-          index: i,
-          label: shortLabel,
-          from: fromNode.name,
-          to: toNode.name,
-          fromLat: fromNode.lat,
-          fromLon: fromNode.lon,
-          toLat: toNode.lat,
-          toLon: toNode.lon,
-          highlights: toNode.highlights || ''
-        });
-      }
-      return legs;
-    }
-
-    function renderGoogleMapsRoutePreview(dest, nodes = null) {
-      const routeNodes = nodes || buildFullRouteNodes(dest);
-      const legs = buildLegsFromNodes(dest, routeNodes);
-
-      const startPointLabel = `${dest.airportName || dest.iata} Airport (${dest.iata})`;
-      const retIata = dest.returnIata || dest.iata;
-      const endPointLabel = `${dest.returnAirportName || dest.airportName || retIata} Airport (${retIata})`;
+      if (activeMapLegIndex >= legs.length) activeMapLegIndex = -1;
 
       const fullRouteBtn = document.getElementById('google-maps-full-route-btn');
       if (fullRouteBtn) {
         const waypointNames = dest.stages.map(s => s.name);
-        fullRouteBtn.href = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(startPointLabel)}&destination=${encodeURIComponent(endPointLabel)}&waypoints=${encodeURIComponent(waypointNames.join('|'))}&travelmode=driving`;
+        fullRouteBtn.href = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(arrLabel)}&destination=${encodeURIComponent(retLabel)}&waypoints=${encodeURIComponent(waypointNames.join('|'))}&travelmode=driving`;
       }
 
-      if (activeMapLegIndex >= legs.length) activeMapLegIndex = -1;
+      renderRoutePills(currentRouteContext);
+      renderStagesList(dest);
 
+      const firstNode = nodes[0] || { lat: 48.5, lon: 9.0 };
+      if (ensureLeafletMap(firstNode.lat, firstNode.lon)) {
+        mapMarkerLayerGroup.clearLayers();
+        mapRouteLayerGroup.clearLayers();
+
+        nodes.forEach(node => {
+          let bg = '#4f46e5';
+          let txt = String(node.stageNum || '•');
+          if (node.type === 'arrival') { bg = '#059669'; txt = '✈'; }
+          else if (node.type === 'return') { bg = '#d97706'; txt = '✈'; }
+
+          const marker = L.marker([node.lat, node.lon], { icon: createColoredMarkerIcon(bg, txt) }).addTo(mapMarkerLayerGroup);
+          marker.bindPopup(`<b>${node.label}</b><br><span style="font-size:11px;color:#475569;">${node.info}${node.nights ? ' • ' + node.nights + ' Nächte' : ''}</span>`);
+        });
+
+        const allBounds = L.latLngBounds(nodes.map(n => [n.lat, n.lon]));
+        if (allBounds.isValid()) {
+          leafletMap.fitBounds(allBounds, { padding: [36, 36] });
+        }
+      }
+
+      fetchOSRMRouteAndDraw(currentRouteContext);
+    }
+
+    function renderRoutePills(ctx) {
       const pillsContainer = document.getElementById('route-leg-pills');
-      if (pillsContainer) {
-        const allBtnActive = activeMapLegIndex === -1;
-        const allBtn = `
-          <button type="button" onclick="focusMapLeg(-1)" class="px-3 py-1.5 rounded-xl border text-xs font-bold transition shadow-sm ${
-            allBtnActive
-              ? 'border-indigo-600 bg-indigo-600 text-white'
-              : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
-          }">
-            🗺️ Gesamtroute (${legs.length} Abschnitte)
-          </button>
-        `;
-
-        const legButtons = legs.map((leg, i) => {
-          const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(leg.from)}&destination=${encodeURIComponent(leg.to)}&travelmode=driving`;
-          const isActive = i === activeMapLegIndex;
-          return `
-            <div class="inline-flex items-center rounded-xl border ${isActive ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-500/20' : 'border-slate-300 bg-white'} overflow-hidden shadow-sm transition">
-              <button type="button" onclick="focusMapLeg(${i})" class="px-3 py-1.5 text-xs font-bold ${isActive ? 'text-indigo-700' : 'text-slate-700'} hover:bg-slate-50 transition">
-                ${leg.label}
-              </button>
-              <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" title="Teilstrecke in Google Maps öffnen" class="px-2.5 py-1.5 text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white transition">
-                Maps ↗
-              </a>
-            </div>
-          `;
-        }).join('');
-
-        pillsContainer.innerHTML = allBtn + legButtons;
-      }
-
       const previewLabel = document.getElementById('map-preview-label');
+      if (!pillsContainer) return;
+
+      const isAllActive = activeMapLegIndex === -1;
+      let html = `
+        <button type="button" onclick="focusMapLeg(-1)" class="px-3 py-1.5 rounded-xl border text-xs font-bold shadow-sm transition ${
+          isAllActive ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+        }">
+          🗺️ Gesamtroute (${ctx.legs.length} Abschnitte)
+        </button>
+      `;
+
+      html += ctx.legs.map((leg, i) => {
+        const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(leg.from.label)}&destination=${encodeURIComponent(leg.to.label)}&travelmode=driving`;
+        const isActive = i === activeMapLegIndex;
+        return `
+          <div class="inline-flex items-center rounded-xl border ${isActive ? 'border-indigo-500 bg-indigo-50 ring-2 ring-indigo-500/20' : 'border-slate-300 bg-white'} overflow-hidden shadow-sm transition">
+            <button type="button" onclick="focusMapLeg(${i})" class="px-3 py-1.5 text-xs font-bold ${isActive ? 'text-indigo-700' : 'text-slate-700'} hover:bg-slate-50 transition">
+              ${leg.pillLabel}
+            </button>
+            <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" title="Teilstrecke in Google Maps öffnen" class="px-2.5 py-1.5 text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white transition">
+              Maps ↗
+            </a>
+          </div>
+        `;
+      }).join('');
+
+      pillsContainer.innerHTML = html;
+
       if (previewLabel) {
         if (activeMapLegIndex === -1) {
-          previewLabel.textContent = `Gesamtroute: ${startPointLabel} ➔ ${dest.stages.map(s => s.name).join(' ➔ ')} ➔ ${endPointLabel}`;
-        } else if (legs[activeMapLegIndex]) {
-          const activeLeg = legs[activeMapLegIndex];
-          previewLabel.textContent = `Fokus Teilstrecke: ${activeLeg.from} ➔ ${activeLeg.to}${activeLeg.highlights ? ' (' + activeLeg.highlights + ')' : ''}`;
+          previewLabel.textContent = `Gesamtroute: ${ctx.nodes.map(n => n.label).join(' → ')}`;
+        } else {
+          const activeLeg = ctx.legs[activeMapLegIndex];
+          if (activeLeg) {
+            previewLabel.textContent = `Fokus Teilstrecke: ${activeLeg.from.label} → ${activeLeg.to.label}${activeLeg.highlights ? ' (' + activeLeg.highlights + ')' : ''}`;
+          }
         }
       }
     }
 
     function focusMapLeg(idx) {
       activeMapLegIndex = idx;
-      const dest = getSelectedDestination();
-      if (!dest) return;
-      const nodes = buildFullRouteNodes(dest);
-      renderGoogleMapsRoutePreview(dest, nodes);
+      if (!currentRouteContext) return;
+      renderRoutePills(currentRouteContext);
+      drawCachedOSRMRoute(currentRouteContext);
+    }
 
-      if (leafletMap && mapPolylineGroup) {
-        const legs = buildLegsFromNodes(dest, nodes);
-        mapPolylineGroup.eachLayer(layer => {
-          if (typeof layer.setStyle === 'function' && layer.options && typeof layer.options.legIndex === 'number') {
-            const isSelected = (idx === -1 || layer.options.legIndex === idx);
-            layer.setStyle({
-              color: idx !== -1 && layer.options.legIndex === idx ? '#4f46e5' : '#0284c7',
-              weight: idx !== -1 && layer.options.legIndex === idx ? 6 : 4,
-              opacity: isSelected ? 0.92 : 0.35
-            });
-            if (idx !== -1 && layer.options.legIndex === idx && typeof layer.bringToFront === 'function') {
-              layer.bringToFront();
+    function drawCachedOSRMRoute(ctx) {
+      if (!leafletMap || !mapRouteLayerGroup || typeof L === 'undefined') return;
+      mapRouteLayerGroup.clearLayers();
+
+      const coordString = ctx.nodes.map(n => `${n.lon},${n.lat}`).join(';');
+      const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordString}?overview=full&geometries=geojson&steps=true`;
+      const data = osrmCache[osrmUrl];
+
+      if (data && data.routes && data.routes.length > 0) {
+        const route = data.routes[0];
+        const baseStyle = activeMapLegIndex === -1
+          ? { color: '#0284c7', weight: 4.5, opacity: 0.9 }
+          : { color: '#7dd3fc', weight: 3.5, opacity: 0.7 };
+
+        const fullGeo = L.geoJSON(route.geometry, { style: baseStyle }).addTo(mapRouteLayerGroup);
+
+        if (activeMapLegIndex >= 0 && route.legs && route.legs[activeMapLegIndex]) {
+          const leg = route.legs[activeMapLegIndex];
+          const legCoords = [];
+          (leg.steps || []).forEach(step => {
+            if (step.geometry && Array.isArray(step.geometry.coordinates)) {
+              step.geometry.coordinates.forEach(c => legCoords.push([c[1], c[0]]));
             }
+          });
+          if (legCoords.length > 1) {
+            const hl = L.polyline(legCoords, { color: '#4f46e5', weight: 6, opacity: 0.95 }).addTo(mapRouteLayerGroup);
+            leafletMap.fitBounds(hl.getBounds(), { padding: [45, 45] });
+            return;
           }
-        });
-
-        if (idx === -1) {
-          const allBounds = L.latLngBounds(nodes.map(n => [n.lat, n.lon]));
-          leafletMap.fitBounds(allBounds, { padding: [36, 36] });
-        } else if (legs[idx]) {
-          const l = legs[idx];
-          const legBounds = L.latLngBounds([[l.fromLat, l.fromLon], [l.toLat, l.toLon]]);
-          leafletMap.fitBounds(legBounds, { padding: [50, 50] });
         }
+
+        if (fullGeo.getBounds().isValid()) {
+          leafletMap.fitBounds(fullGeo.getBounds(), { padding: [36, 36] });
+        }
+      } else {
+        // Fallback-Verbindungslinie, falls OSRM vorübergehend nicht erreichbar
+        const pts = ctx.nodes.map(n => [n.lat, n.lon]);
+        L.polyline(pts, { color: '#0284c7', weight: 3, dashArray: '6, 8', opacity: 0.75 }).addTo(mapRouteLayerGroup);
       }
     }
 
-    async function fetchOSRMRouteAndDraw(dest, nodes = null) {
+    async function fetchOSRMRouteAndDraw(ctx) {
       const statusEl = document.getElementById('map-status');
       const legsList = document.getElementById('route-legs-list');
-      const routeNodes = nodes || buildFullRouteNodes(dest);
-      const legsMeta = buildLegsFromNodes(dest, routeNodes);
+      if (!statusEl || !legsList) return;
 
-      if (!statusEl || !legsList) {
-        renderStagesList(dest);
-        return;
-      }
-      statusEl.textContent = 'Berechne echte Straßenroute über OSRM...';
+      statusEl.textContent = 'Berechne echte Straßenroute (OSRM)...';
       legsList.innerHTML = '';
 
-      if (routeNodes.length < 2) {
-        renderStagesList(dest);
-        return;
-      }
+      if (ctx.nodes.length < 2) return;
 
-      const coordString = routeNodes.map(pt => `${pt.lon},${pt.lat}`).join(';');
+      const coordString = ctx.nodes.map(n => `${n.lon},${n.lat}`).join(';');
       const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordString}?overview=full&geometries=geojson&steps=true`;
 
       try {
@@ -1644,62 +1908,30 @@
         if (data && data.routes && data.routes.length > 0) {
           const route = data.routes[0];
           const totalKm = Math.round(route.distance / 1000);
-          const totalH = Math.floor(route.duration / 3600);
-          const totalM = Math.round((route.duration % 3600) / 60);
+          const totalHrs = Math.floor(route.duration / 3600);
+          const totalMins = Math.round((route.duration % 3600) / 60);
 
-          if (mapPolylineGroup && typeof L !== 'undefined') {
-            mapPolylineGroup.clearLayers();
-            route.legs.forEach((leg, legIdx) => {
-              const legCoords = [];
-              if (leg.steps && leg.steps.length > 0) {
-                leg.steps.forEach(step => {
-                  if (step.geometry && step.geometry.coordinates) {
-                    step.geometry.coordinates.forEach(c => legCoords.push([c[1], c[0]]));
-                  }
-                });
-              }
-              if (legCoords.length >= 2) {
-                const isFocused = (activeMapLegIndex !== -1 && activeMapLegIndex === legIdx);
-                const poly = L.polyline(legCoords, {
-                  color: isFocused ? '#4f46e5' : '#0284c7',
-                  weight: isFocused ? 6 : 4,
-                  opacity: activeMapLegIndex === -1 || isFocused ? 0.9 : 0.35,
-                  legIndex: legIdx
-                }).addTo(mapPolylineGroup);
-
-                const meta = legsMeta[legIdx];
-                if (meta) {
-                  const dKm = Math.round(leg.distance / 1000);
-                  const dH = Math.floor(leg.duration / 3600);
-                  const dM = Math.round((leg.duration % 3600) / 60);
-                  poly.bindTooltip(`${meta.label}: ${dKm} km (~${dH} Std. ${dM} Min.)`, { sticky: true });
-                }
-              }
-            });
-          }
-
-          statusEl.textContent = `✓ Echte Straßenroute geladen (${totalKm} km • ca. ${totalH} Std. ${totalM} Min. reine Fahrzeit)`;
+          drawCachedOSRMRoute(ctx);
+          statusEl.textContent = `✓ Echte Straßenroute geladen (${totalKm} km • ca. ${totalHrs} Std. ${totalMins} Min. reine Fahrzeit)`;
 
           route.legs.forEach((leg, idx) => {
-            const meta = legsMeta[idx];
-            if (!meta) return;
-
+            const ctxLeg = ctx.legs[idx];
+            if (!ctxLeg) return;
             const distKm = Math.round(leg.distance / 1000);
             const durationHours = Math.floor(leg.duration / 3600);
             const durationMins = Math.round((leg.duration % 3600) / 60);
+            const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(ctxLeg.from.label)}&destination=${encodeURIComponent(ctxLeg.to.label)}&travelmode=driving`;
 
             const legCard = document.createElement('div');
             legCard.className = 'bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs';
-            const gmapsUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(meta.from)}&destination=${encodeURIComponent(meta.to)}&travelmode=driving`;
-
             legCard.innerHTML = `
               <div class="space-y-1">
-                <div class="flex items-center space-x-2 font-bold text-slate-900">
-                  <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px]">${meta.label}</span>
-                  <span>${meta.from} ➔ ${meta.to}</span>
+                <div class="flex flex-wrap items-center gap-2 font-bold text-slate-900">
+                  <span class="px-2 py-0.5 rounded bg-sky-100 text-sky-800 text-[10px]">${ctxLeg.pillLabel}</span>
+                  <span>${ctxLeg.from.label} ➔ ${ctxLeg.to.label}</span>
                 </div>
                 <p class="text-slate-600 text-[11px]">
-                  <b>Highlights unterwegs:</b> ${meta.highlights || 'Panoramastraße'}
+                  <b>Unterwegs:</b> ${ctxLeg.highlights}
                 </p>
               </div>
 
@@ -1708,8 +1940,8 @@
                   <span class="font-extrabold text-slate-800 block">${distKm} km</span>
                   <span class="text-[11px] text-slate-500 font-medium">${durationHours} Std. ${durationMins} Min.</span>
                 </div>
-                <button type="button" onclick="focusMapLeg(${idx})" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold border border-indigo-200 text-[11px] transition">
-                  📍 Karte
+                <button type="button" onclick="focusMapLeg(${idx})" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-bold text-[11px] transition">
+                  📍 Fokus
                 </button>
                 <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] transition">
                   Google Maps ↗
@@ -1722,19 +1954,9 @@
           throw new Error('OSRM leer');
         }
       } catch (err) {
-        if (mapPolylineGroup && typeof L !== 'undefined' && routeNodes.length >= 2) {
-          mapPolylineGroup.clearLayers();
-          for (let i = 0; i < routeNodes.length - 1; i++) {
-            L.polyline(
-              [[routeNodes[i].lat, routeNodes[i].lon], [routeNodes[i + 1].lat, routeNodes[i + 1].lon]],
-              { color: '#64748b', weight: 3, dashArray: '6, 8', opacity: 0.75, legIndex: i }
-            ).addTo(mapPolylineGroup);
-          }
-        }
-        statusEl.textContent = 'ℹ️ Abschnitt enthält Fähr-/Inselverbindung – Direkte Google-Maps-Links aktiv';
+        drawCachedOSRMRoute(ctx);
+        statusEl.textContent = '⚠️ OSRM-Routing temporär nicht erreichbar – Google-Maps-Links aktiv';
       }
-
-      renderStagesList(dest);
     }
 
     function renderStagesList(dest) {
@@ -1742,21 +1964,20 @@
       if (!container) return;
       container.innerHTML = '';
 
-      const g = getGroupInfo();
       const calc = calculateDestCost(dest);
+      const g = getGroupInfo();
       const tripStart = addDaysToDateStr(state.departDate, calc.depOff);
-      const rawStageNights = dest.stages.reduce((s, st) => s + (parseInt(st.nights, 10) || 1), 0) || 1;
+      const rawStageNights = dest.stages.reduce((s, st) => s + (st.nights || 1), 0) || 1;
       const startPointLabel = `${dest.airportName || dest.iata} Airport (${dest.iata})`;
-      const hasStartAirportNode = Boolean(DEST_AIRPORT_COORDS[dest.iata]);
       let dayCursor = 0;
 
       dest.stages.forEach((st, idx) => {
         const item = document.createElement('div');
         item.className = 'bg-slate-50 rounded-xl p-3.5 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs';
-        
+
         const scaledNights = idx === dest.stages.length - 1
           ? Math.max(1, calc.nights - dayCursor)
-          : Math.max(1, Math.round(((parseInt(st.nights, 10) || 1) / rawStageNights) * calc.nights));
+          : Math.max(1, Math.round(((st.nights || 1) / rawStageNights) * calc.nights));
         const checkinStr = addDaysToDateStr(tripStart, dayCursor);
         const checkoutStr = addDaysToDateStr(tripStart, dayCursor + scaledNights);
         dayCursor += scaledNights;
@@ -1764,11 +1985,8 @@
         const cleanLoc = st.name.replace(/\(.*?\)/g, '').trim();
         const fromLoc = idx === 0 ? startPointLabel : dest.stages[idx - 1].name;
         const gmapsLegUrl = `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(fromLoc)}&destination=${encodeURIComponent(st.name)}&travelmode=driving`;
-
-        // Dynamische Personenzahl für Airbnb & Booking anhand der aktuellen Reisegruppe
-        const airbnbUrl = `https://www.airbnb.de/s/${encodeURIComponent(cleanLoc)}/homes?checkin=${checkinStr}&checkout=${checkoutStr}&adults=${g.adults}${g.kids > 0 ? '&children=' + g.kids : ''}`;
+        const airbnbUrl = `https://www.airbnb.de/s/${encodeURIComponent(cleanLoc)}/homes?checkin=${checkinStr}&checkout=${checkoutStr}&adults=${g.adults}&children=${g.kids}`;
         const bookingUrl = `https://www.booking.com/searchresults.de.html?ss=${encodeURIComponent(cleanLoc)}&checkin=${checkinStr}&checkout=${checkoutStr}&group_adults=${g.adults}&group_children=${g.kids}`;
-        const targetLegIdx = hasStartAirportNode ? idx : Math.max(0, idx - 1);
 
         item.innerHTML = `
           <div class="flex items-center space-x-3">
@@ -1781,16 +1999,16 @@
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button type="button" onclick="focusMapLeg(${targetLegIdx})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 text-[11px] transition">
+            <button type="button" onclick="focusMapLeg(${idx})" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-indigo-50 text-indigo-700 font-bold border border-indigo-200 text-[11px] transition">
               📍 Karte
             </button>
             <a href="${gmapsLegUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] shadow-sm transition">
               🗺️ Maps ↗
             </a>
-            <a href="${airbnbUrl}" target="_blank" rel="noopener noreferrer" title="Suche für ${g.label}" class="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white font-bold text-[11px] shadow-sm transition">
+            <a href="${airbnbUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white font-bold text-[11px] shadow-sm transition">
               🏠 Airbnb ↗
             </a>
-            <a href="${bookingUrl}" target="_blank" rel="noopener noreferrer" title="Suche für ${g.label}" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 font-bold border border-slate-300 text-[11px] transition">
+            <a href="${bookingUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-100 text-slate-700 font-bold border border-slate-300 text-[11px] transition">
               🛏️ Booking ↗
             </a>
           </div>
@@ -1806,8 +2024,7 @@
 
       const activeCode = state.originAirport || 'LEJ';
       const activeAp = ORIGIN_AIRPORTS[activeCode] || ORIGIN_AIRPORTS.LEJ;
-      const badgeEl = document.getElementById('active-origin-badge');
-      if (badgeEl) badgeEl.textContent = `${activeAp.code} (${activeAp.name})`;
+      setElText('active-origin-badge', `${activeAp.code} (${activeAp.name})`);
 
       const calcSelected = calculateDestCost(dest);
       const actualDepDate = addDaysToDateStr(state.departDate, calcSelected.depOff);
@@ -1841,14 +2058,14 @@
               <span class="text-[10px] text-slate-500 font-semibold">${ap.driveMin} Min. Anfahrt</span>
             </div>
             <span class="text-[11px] text-slate-600 block truncate mt-0.5">${ap.name}</span>
-            <div class="mt-2 font-black text-sm text-slate-900">Tickets: ${apCalc.rawTickets} €</div>
+            <div class="mt-2 font-black text-sm text-slate-900">Tickets: ${formatEur(apCalc.rawTickets)}</div>
             <p class="text-[10px] text-slate-500">${transferLabel}</p>
             <p class="text-[10px] font-bold ${isCurrent ? 'text-indigo-700' : 'text-slate-600'} mt-0.5">
-              Effektiv (inkl. Komfort): ${Math.round(apCalc.effectiveWithBonusA)} €
+              Effektiv (inkl. Komfort): ${formatEur(apCalc.effectiveWithBonusA)}
             </p>
           </div>
 
-          <a href="https://www.google.com/travel/flights?q=Flights%20from%20${ap.code}%20to%20${dest.iata}%20on%20${actualDepDate}%20return%20${actualRetDate}" target="_blank" onclick="event.stopPropagation()" class="w-full py-1.5 text-center bg-slate-100 hover:bg-slate-200 rounded-lg font-bold text-[11px] text-slate-700 block">
+          <a href="https://www.google.com/travel/flights?q=Flights%20from%20${ap.code}%20to%20${dest.iata}%20on%20${actualDepDate}%20return%20${actualRetDate}" target="_blank" rel="noopener" onclick="event.stopPropagation()" class="w-full py-1.5 text-center bg-slate-100 hover:bg-slate-200 rounded-lg font-bold text-[11px] text-slate-700 block">
             ✈️ Flights ↗
           </a>
         `;
@@ -1870,7 +2087,7 @@
       });
 
       calculated.forEach(item => {
-        const pct = Math.round((item.calc.totalCashA / (maxVal * 1.08)) * 100);
+        const pct = maxVal > 0 ? Math.round((item.calc.totalCashA / (maxVal * 1.08)) * 100) : 0;
         const isSelected = item.dest.id === state.selectedDestId;
 
         const row = document.createElement('div');
@@ -1879,7 +2096,7 @@
         row.innerHTML = `
           <div class="flex justify-between text-xs font-semibold text-slate-700">
             <span class="${isSelected ? 'text-indigo-600 font-extrabold' : ''}">${item.dest.name}</span>
-            <span class="font-extrabold">${Math.round(item.calc.totalCashA)} €</span>
+            <span class="font-extrabold">${formatEur(item.calc.totalCashA)}</span>
           </div>
           <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex">
             <div class="${isSelected ? 'bg-indigo-600' : 'bg-sky-500'} h-full rounded-full transition-all duration-500" style="width: ${pct}%"></div>
@@ -1904,21 +2121,72 @@
             <span>Luft: ${dest.tempAir}°C | Wasser: ${dest.tempWater}°C</span>
           </div>
           <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden flex space-x-1">
-            <div class="bg-amber-400 h-full rounded-l" style="width: ${dest.tempAir * 2.5}%"></div>
-            <div class="bg-cyan-500 h-full rounded-r" style="width: ${dest.tempWater * 2.5}%"></div>
+            <div class="bg-amber-400 h-full rounded-l" style="width: ${Math.min(100, dest.tempAir * 2.5)}%"></div>
+            <div class="bg-cyan-500 h-full rounded-r" style="width: ${Math.min(100, dest.tempWater * 2.5)}%"></div>
           </div>
         `;
         container.appendChild(row);
       });
     }
 
+    // WARME, MEHRSCHICHTIGE PAPERCUT-LANDSCHAFTEN FÜR DIE KACHELN
     function getPapercutSvg(type) {
-      if (type === 'fjord') {
-        return `<svg width="180" height="80" viewBox="0 0 180 80" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M0 80L30 30L70 80H0Z" fill="white" opacity="0.4"/><path d="M40 80L90 15L140 80H40Z" fill="white" opacity="0.6"/><path d="M100 80L135 40L180 80H100Z" fill="white" opacity="0.3"/></svg>`;
-      } else if (type === 'ocean' || type === 'coastal') {
-        return `<svg width="180" height="80" viewBox="0 0 180 80" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M0 60C40 50 80 70 120 55C150 45 180 65 180 65V80H0V60Z" fill="white" opacity="0.4"/><path d="M0 40C50 30 100 50 150 35C165 30 180 40 180 40V80H0V40Z" fill="white" opacity="0.2"/></svg>`;
+      if (type === 'mediterranean') {
+        return `
+          <svg viewBox="0 0 400 110" preserveAspectRatio="none" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="110" fill="#fef9e7"/>
+            <circle cx="92" cy="34" r="22" fill="#f58a4b"/>
+            <path d="M22 36 Q34 22 50 32 Q60 20 76 32 Q86 32 86 40 L22 40 Z" fill="#ffffff" opacity="0.92"/>
+            <path d="M245 24 Q256 14 268 22 Q278 16 288 26 L245 26 Z" fill="#ffffff" opacity="0.8"/>
+            <path d="M0 78 Q95 36 195 62 T400 54 L400 110 L0 110 Z" fill="#f7cb51"/>
+            <path d="M0 84 Q115 58 235 80 T400 72 L400 110 L0 110 Z" fill="#1792d0"/>
+            <path d="M0 95 Q130 74 265 92 T400 84 L400 110 L0 110 Z" fill="#c95d0a"/>
+            <rect x="310" y="66" width="5" height="24" rx="2" fill="#7c3e12"/>
+            <circle cx="312" cy="54" r="19" fill="#4f7b1f"/>
+            <circle cx="320" cy="49" r="10" fill="#689f2a" opacity="0.55"/>
+          </svg>`;
       }
-      return `<svg width="180" height="80" viewBox="0 0 180 80" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M0 80L45 35L90 80H0Z" fill="white" opacity="0.3"/><path d="M70 80L125 25L180 80H70Z" fill="white" opacity="0.5"/></svg>`;
+      if (type === 'ocean') {
+        return `
+          <svg viewBox="0 0 400 110" preserveAspectRatio="none" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="110" fill="#fefce8"/>
+            <circle cx="88" cy="34" r="22" fill="#facc15"/>
+            <path d="M20 34 Q32 22 48 30 Q58 20 74 32 L20 36 Z" fill="#ffffff" opacity="0.9"/>
+            <path d="M250 24 Q262 15 276 23 Q285 18 294 26 L250 26 Z" fill="#ffffff" opacity="0.85"/>
+            <path d="M0 74 Q95 38 200 66 T400 56 L400 110 L0 110 Z" fill="#fde047"/>
+            <path d="M0 84 Q120 60 240 82 T400 74 L400 110 L0 110 Z" fill="#0ea5e9"/>
+            <path d="M0 98 Q140 82 280 96 T400 90 L400 110 L0 110 Z" fill="#f59e0b"/>
+            <path d="M272 88 L286 38 L354 38 L368 88 L336 88 L332 72 Q320 62 308 72 L304 88 Z" fill="#d97706"/>
+          </svg>`;
+      }
+      if (type === 'coastal' || type === 'coast') {
+        return `
+          <svg viewBox="0 0 400 110" preserveAspectRatio="none" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg">
+            <rect width="400" height="110" fill="#eff6ff"/>
+            <path d="M22 36 Q36 20 56 30 Q70 20 88 34 L22 38 Z" fill="#ffffff" opacity="0.95"/>
+            <path d="M210 28 Q222 18 238 26 Q248 20 260 30 L210 30 Z" fill="#ffffff" opacity="0.85"/>
+            <path d="M0 76 Q105 44 215 68 T400 56 L400 110 L0 110 Z" fill="#bfdbfe"/>
+            <path d="M0 86 Q125 60 250 84 T400 74 L400 110 L0 110 Z" fill="#60a5fa"/>
+            <path d="M0 98 Q145 84 290 98 T400 92 L400 110 L0 110 Z" fill="#3b82f6"/>
+            <rect x="309" y="24" width="14" height="58" rx="2" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+            <rect x="309" y="34" width="14" height="9" fill="#ef4444"/>
+            <rect x="309" y="52" width="14" height="9" fill="#ef4444"/>
+            <path d="M306 24 L316 14 L326 24 Z" fill="#dc2626"/>
+          </svg>`;
+      }
+      return `
+        <svg viewBox="0 0 400 110" preserveAspectRatio="none" class="w-full h-full block" xmlns="http://www.w3.org/2000/svg">
+          <rect width="400" height="110" fill="#eef2ff"/>
+          <circle cx="92" cy="34" r="22" fill="#fde047"/>
+          <path d="M24 38 Q38 22 56 32 Q70 22 86 34 L24 40 Z" fill="#ffffff" opacity="0.95"/>
+          <path d="M250 24 Q264 14 278 22 Q290 16 302 26 L250 26 Z" fill="#ffffff" opacity="0.8"/>
+          <path d="M0 78 Q95 32 195 64 T400 54 L400 110 L0 110 Z" fill="#818cf8"/>
+          <path d="M0 88 Q125 58 250 84 T400 72 L400 110 L0 110 Z" fill="#4f46e5"/>
+          <path d="M0 98 Q150 80 300 96 T400 90 L400 110 L0 110 Z" fill="#15803d"/>
+          <polygon points="74,82 86,38 98,82" fill="#047857"/>
+          <polygon points="94,86 108,32 122,86" fill="#065f46"/>
+          <polygon points="296,86 312,34 328,86" fill="#047857"/>
+        </svg>`;
     }
 
     function applyFilters() {
@@ -1926,93 +2194,11 @@
     }
 
     // =========================================================================
-    // ERWEITERTER MODUS (Datengrundlage & Berechnungs-Parameter frei anpassbar)
+    // BESTEHENDES ZIEL & ETAPPEN NACHTRÄGLICH BEARBEITEN
     // =========================================================================
-    function updateExpertBadge() {
-      const badge = document.getElementById('expert-active-dot');
-      if (!badge) return;
-      if (isExpertModified()) badge.classList.remove('hidden');
-      else badge.classList.add('hidden');
-    }
-
-    function syncExpertModalInputs() {
-      const ex = getExpert();
-      setElValue('exp-fuel-l', ex.fuelLPer100);
-      setElText('val-exp-fuel-l', ex.fuelLPer100.toFixed(1) + ' l');
-
-      setElValue('exp-fuel-price', ex.fuelPriceEur);
-      setElText('val-exp-fuel-price', ex.fuelPriceEur.toFixed(2) + ' €');
-
-      setElValue('exp-car-wear', ex.carWearPerKm);
-      setElText('val-exp-car-wear', ex.carWearPerKm.toFixed(2) + ' €/km');
-
-      setElValue('exp-enroute-hotel', ex.enRouteHotelPerNight);
-      setElText('val-exp-enroute-hotel', ex.enRouteHotelPerNight + ' €');
-
-      setElValue('exp-toll-short', ex.tollShort);
-      setElText('val-exp-toll-short', ex.tollShort + ' €');
-
-      setElValue('exp-toll-long', ex.tollLong);
-      setElText('val-exp-toll-long', ex.tollLong + ' €');
-
-      setElValue('exp-wknd-surcharge', ex.weekendFlightSurcharge);
-      setElText('val-exp-wknd-surcharge', '+' + ex.weekendFlightSurcharge + ' €');
-
-      setElValue('exp-midweek-discount', ex.midweekFlightDiscount);
-      setElText('val-exp-midweek-discount', '-' + ex.midweekFlightDiscount + ' €');
-
-      setElValue('exp-kid-flight', Math.round(ex.kidFlightFactor * 100));
-      setElText('val-exp-kid-flight', Math.round(ex.kidFlightFactor * 100) + ' %');
-
-      setElValue('exp-food-adult', Math.round(ex.foodAdultWeight * 100));
-      setElText('val-exp-food-adult', Math.round(ex.foodAdultWeight * 100) + ' %');
-
-      setElValue('exp-food-kid', Math.round(ex.foodKidWeight * 100));
-      setElText('val-exp-food-kid', Math.round(ex.foodKidWeight * 100) + ' %');
-    }
-
-    function openExpertModal() {
-      syncExpertModalInputs();
-      const m = document.getElementById('modal-expert');
-      m.classList.remove('hidden');
-      m.classList.add('flex');
-    }
-
-    function closeExpertModal() {
-      const m = document.getElementById('modal-expert');
-      m.classList.add('hidden');
-      m.classList.remove('flex');
-    }
-
-    function updateExpertParam(key, val, isPercent = false) {
-      if (!state.expert) state.expert = { ...DEFAULT_EXPERT };
-      const num = parseFloat(val);
-      if (isNaN(num)) return;
-      state.expert[key] = isPercent ? num / 100 : num;
-      syncExpertModalInputs();
-      updateExpertBadge();
-      saveState();
-      renderAll();
-    }
-
-    function resetExpertDefaults() {
-      state.expert = { ...DEFAULT_EXPERT };
-      syncExpertModalInputs();
-      updateExpertBadge();
-      saveState();
-      renderAll();
-      showToast('Datengrundlage auf Sachsen-Erfahrungswerte zurückgesetzt.', 'info');
-    }
-
-    // =========================================================================
-    // ZIEL & ETAPPEN NACHTRÄGLICH BEARBEITEN
-    // =========================================================================
-    let editStagesDraft = [];
-
     function openEditDestModal() {
       const dest = getSelectedDestination();
       if (!dest) return;
-
       setElText('edit-dest-header-name', dest.name);
       setElValue('edit-dest-flight', dest.baseFlightPerPerson);
       setElValue('edit-dest-car', dest.carPerDay);
@@ -2023,46 +2209,33 @@
       setElValue('edit-dest-temp-water', dest.tempWater);
 
       editStagesDraft = JSON.parse(JSON.stringify(dest.stages || []));
-      renderEditStagesRows();
+      renderEditStagesList();
 
       const m = document.getElementById('modal-edit-dest');
-      m.classList.remove('hidden');
-      m.classList.add('flex');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
     }
 
     function closeEditDestModal() {
       const m = document.getElementById('modal-edit-dest');
-      m.classList.add('hidden');
-      m.classList.remove('flex');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
     }
 
-    function renderEditStagesRows() {
+    function renderEditStagesList() {
       const container = document.getElementById('edit-stages-list');
       if (!container) return;
-
-      const sumNights = editStagesDraft.reduce((s, st) => s + (parseInt(st.nights, 10) || 0), 0);
-      setElText('edit-stages-sum', `${sumNights} Nächte gesamt (Reisedauer-Regler: ${state.durationDays} Tage)`);
+      const sumNights = editStagesDraft.reduce((s, st) => s + (parseInt(st.nights, 10) || 1), 0);
+      setElText('edit-stages-sum', `Summe Etappen-Nächte: ${sumNights} (werden automatisch auf Reisedauer ${state.durationDays}T skaliert)`);
 
       container.innerHTML = editStagesDraft.map((st, idx) => `
-        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <span class="font-extrabold text-indigo-700 text-[11px]">Etappe ${idx + 1}</span>
-            ${editStagesDraft.length > 1 ? `<button type="button" onclick="removeEditStage(${idx})" class="text-[11px] font-bold text-red-600 hover:underline">Entfernen</button>` : ''}
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center gap-2">
+            <span class="w-5 h-5 rounded-full bg-indigo-600 text-white text-[10px] font-black flex items-center justify-center shrink-0">${idx + 1}</span>
+            <input type="text" value="${(st.name || '').replace(/"/g, '&quot;')}" oninput="updateEditStageField(${idx}, 'name', this.value)" placeholder="Etappenname" class="flex-1 px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold text-xs" />
+            <input type="number" min="1" max="20" value="${st.nights || 1}" oninput="updateEditStageField(${idx}, 'nights', this.value)" class="w-16 px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold text-xs text-center" title="Nächte" />
+            <span class="text-[10px] text-slate-500 font-semibold">N.</span>
+            ${editStagesDraft.length > 1 ? `<button type="button" onclick="removeEditStage(${idx})" class="w-6 h-6 rounded-lg bg-red-50 hover:bg-red-100 text-red-600 font-bold text-xs">&times;</button>` : ''}
           </div>
-          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
-            <div class="sm:col-span-3">
-              <label class="text-[10px] font-bold text-slate-500 block mb-0.5">Etappen-Name / Region</label>
-              <input type="text" value="${(st.name || '').replace(/"/g, '&quot;')}" oninput="updateEditStageField(${idx}, 'name', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-semibold" />
-            </div>
-            <div>
-              <label class="text-[10px] font-bold text-slate-500 block mb-0.5">Nächte</label>
-              <input type="number" min="1" max="21" value="${st.nights || 3}" oninput="updateEditStageField(${idx}, 'nights', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold" />
-            </div>
-          </div>
-          <div>
-            <label class="text-[10px] font-bold text-slate-500 block mb-0.5">Highlights unterwegs</label>
-            <input type="text" value="${(st.routeStops || '').replace(/"/g, '&quot;')}" oninput="updateEditStageField(${idx}, 'routeStops', this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white" />
-          </div>
+          <input type="text" value="${(st.routeStops || '').replace(/"/g, '&quot;')}" oninput="updateEditStageField(${idx}, 'routeStops', this.value)" placeholder="Highlights unterwegs..." class="w-full px-2 py-1 rounded-lg border border-slate-200 bg-white text-[11px] text-slate-600" />
         </div>
       `).join('');
     }
@@ -2071,59 +2244,56 @@
       if (!editStagesDraft[idx]) return;
       if (field === 'nights') {
         editStagesDraft[idx].nights = Math.max(1, parseInt(val, 10) || 1);
-        const sumNights = editStagesDraft.reduce((s, st) => s + (parseInt(st.nights, 10) || 0), 0);
-        setElText('edit-stages-sum', `${sumNights} Nächte gesamt (Reisedauer-Regler: ${state.durationDays} Tage)`);
+        const sumNights = editStagesDraft.reduce((s, st) => s + (parseInt(st.nights, 10) || 1), 0);
+        setElText('edit-stages-sum', `Summe Etappen-Nächte: ${sumNights} (werden automatisch auf Reisedauer ${state.durationDays}T skaliert)`);
       } else {
         editStagesDraft[idx][field] = val;
       }
     }
 
     function addEditStage() {
-      const last = editStagesDraft[editStagesDraft.length - 1] || { lat: 47.5, lon: 9.0 };
+      const last = editStagesDraft[editStagesDraft.length - 1] || { lat: 48.0, lon: 10.0 };
       editStagesDraft.push({
         name: `Neue Etappe ${editStagesDraft.length + 1}`,
         nights: 3,
-        lat: Number((last.lat + 0.25).toFixed(4)),
-        lon: Number((last.lon + 0.25).toFixed(4)),
-        routeStops: 'Eigener Zwischenstopp'
+        lat: (last.lat || 48.0) + 0.25,
+        lon: (last.lon || 10.0) + 0.25,
+        routeStops: 'Individueller Zwischenstopp'
       });
-      renderEditStagesRows();
+      renderEditStagesList();
     }
 
     function removeEditStage(idx) {
       if (editStagesDraft.length <= 1) return;
       editStagesDraft.splice(idx, 1);
-      renderEditStagesRows();
+      renderEditStagesList();
     }
 
     function saveEditDestModal() {
       const dest = getSelectedDestination();
       if (!dest) return;
-
       dest.baseFlightPerPerson = Math.max(0, parseFloat(document.getElementById('edit-dest-flight').value) || dest.baseFlightPerPerson);
       dest.carPerDay = Math.max(0, parseFloat(document.getElementById('edit-dest-car').value) || dest.carPerDay);
       dest.hotelPerNight = Math.max(0, parseFloat(document.getElementById('edit-dest-hotel').value) || dest.hotelPerNight);
-      dest.driveKm = Math.max(10, parseFloat(document.getElementById('edit-dest-km').value) || dest.driveKm);
-      dest.driveHours = Math.max(0.5, parseFloat(document.getElementById('edit-dest-hours').value) || dest.driveHours);
+      dest.driveKm = Math.max(50, parseFloat(document.getElementById('edit-dest-km').value) || dest.driveKm);
+      dest.driveHours = Math.max(1, parseFloat(document.getElementById('edit-dest-hours').value) || dest.driveHours);
       dest.tempAir = parseFloat(document.getElementById('edit-dest-temp-air').value) || dest.tempAir;
       dest.tempWater = parseFloat(document.getElementById('edit-dest-temp-water').value) || dest.tempWater;
+      dest.stages = editStagesDraft.map(st => ({
+        ...st,
+        name: (st.name || 'Etappe').trim(),
+        nights: Math.max(1, parseInt(st.nights, 10) || 1)
+      }));
 
-      if (editStagesDraft.length > 0) {
-        dest.stages = editStagesDraft.map(st => ({
-          ...st,
-          name: (st.name || 'Etappe').trim(),
-          nights: Math.max(1, parseInt(st.nights, 10) || 1)
-        }));
-      }
-
-      activeMapLegIndex = -1;
       saveState();
       closeEditDestModal();
       renderAll();
-      showToast(`Änderungen für "${dest.name}" gespeichert.`, 'success');
+      showToast(`Änderungen für "${dest.name}" wurden gespeichert!`, 'success');
     }
 
-    // SMART-AUTOCOMPLETE LOGIK FÜR NEUES WUNSCHZIEL ("+ EIGENES LAND / REISEZIEL ERGÄNZEN")
+    // =========================================================================
+    // SMART-AUTOCOMPLETE & GEOCODING FÜR NEUES WUNSCHZIEL
+    // =========================================================================
     function buildSmartDestinationProfile(rawQuery) {
       const q = (rawQuery || '').trim();
       const qLower = q.toLowerCase();
@@ -2136,7 +2306,7 @@
       }
 
       const isNordic = /(norweg|schwed|finn|dän|island|färöer|schott|irland|wales|kanada|alaska|nord)/i.test(qLower);
-      const isWarmSouth = /(griechen|italien|spanien|portugal|kroat|alban|türk|zypern|malta|korsika|sardinien|sizilien|mallorca|kreta|süd|mittelmeer|adria)/i.test(qLower);
+      const isWarmSouth = /(griechen|italien|spanien|portugal|kroat|alban|türk|zypern|malta|korsika|sardinien|sizilien|mallorca|süd|mittelmeer|adria)/i.test(qLower);
       const mood = isNordic ? 'nordic_nature' : isWarmSouth ? 'warm_beach' : 'atlantic_active';
       const baseCode = q.replace(/[^a-zA-Z]/g, '').toUpperCase().slice(0, 3).padEnd(3, 'X');
 
@@ -2165,25 +2335,6 @@
       };
     }
 
-    // Kostenlose OpenStreetMap-Nominatim-Geolokalisierung für freie Wunschziele (verhindert Bodensee-Fallback)
-    async function geocodeDestinationCenter(query) {
-      try {
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 3500);
-        const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`;
-        const res = await fetch(url, { signal: controller.signal, headers: { 'Accept-Language': 'de' } });
-        clearTimeout(timer);
-        if (!res.ok) return null;
-        const arr = await res.json();
-        if (arr && arr.length > 0) {
-          const lat = parseFloat(arr[0].lat);
-          const lon = parseFloat(arr[0].lon);
-          if (!isNaN(lat) && !isNaN(lon)) return { lat, lon };
-        }
-      } catch (e) {}
-      return null;
-    }
-
     function renderIdeaSuggestionsChips(filterText = '') {
       const container = document.getElementById('idea-autocomplete-list');
       if (!container) return;
@@ -2202,8 +2353,7 @@
     }
 
     function pickIdeaSuggestion(label) {
-      const input = document.getElementById('add-query');
-      if (input) input.value = label;
+      setElValue('add-query', label);
       handleIdeaAutocomplete(label);
     }
 
@@ -2214,56 +2364,71 @@
 
       if (!trimmed) {
         currentAutoIdeaProfile = null;
-        previewEl.innerHTML = `
-          <div class="font-extrabold mb-1">🤖 Automatische Ergänzung aktiv</div>
-          <p class="text-indigo-800/80">Tippe oben ein Ziel ein oder klicke auf einen Vorschlag – alle Parameter inkl. echter Karten-Koordinaten werden automatisch befüllt.</p>
-        `;
+        if (previewEl) {
+          previewEl.innerHTML = `
+            <div class="font-extrabold mb-1">🤖 Automatische Ergänzung aktiv</div>
+            <p class="text-indigo-800/80">Tippe oben ein Ziel ein oder klicke auf einen Vorschlag – alle Parameter inkl. echter Karten-Koordinaten werden automatisch ermittelt.</p>
+          `;
+        }
         return;
       }
 
       const prof = buildSmartDestinationProfile(trimmed);
       currentAutoIdeaProfile = prof;
 
-      document.getElementById('add-name').value = prof.name;
-      document.getElementById('add-country').value = prof.country;
-      document.getElementById('add-iata').value = prof.iata;
-      document.getElementById('add-mood').value = prof.mood;
-      document.getElementById('add-flight').value = prof.baseFlightPerPerson;
-      document.getElementById('add-car').value = prof.carPerDay;
-      document.getElementById('add-hotel').value = prof.hotelPerNight;
-      document.getElementById('add-km').value = prof.driveKm;
+      setElValue('add-name', prof.name);
+      setElValue('add-country', prof.country);
+      setElValue('add-iata', prof.iata);
+      setElValue('add-mood', prof.mood);
+      setElValue('add-flight', prof.baseFlightPerPerson);
+      setElValue('add-car', prof.carPerDay);
+      setElValue('add-hotel', prof.hotelPerNight);
+      setElValue('add-km', prof.driveKm);
 
-      previewEl.innerHTML = `
-        <div class="flex justify-between items-center mb-1.5">
-          <span class="font-extrabold text-sm">${prof.name}</span>
-          <span class="px-2 py-0.5 rounded-full ${prof.isKnown ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'} text-[10px] font-bold">
-            ${prof.isKnown ? '✓ Reales Ziel-Profil erkannt' : '🌍 Live-Ortsbestimmung + Auto-Schätzung'}
-          </span>
-        </div>
-        <div class="grid grid-cols-2 gap-1 text-[11px] text-indigo-900">
-          <div>🛬 Flughafen: <b>${prof.iata}</b></div>
-          <div>🌡️ Sommer: <b>${prof.tempAir} °C (Wasser ${prof.tempWater} °C)</b></div>
-          <div>✈️ Flug-Richtwert: <b>~${prof.baseFlightPerPerson} € / Pers.</b></div>
-          <div>🚗 Mietwagen / Hotel: <b>${prof.carPerDay} €/T. • ${prof.hotelPerNight} €/N.</b></div>
-        </div>
-        <div class="mt-1.5 text-[11px] text-indigo-800">
-          <b>3 Etappen:</b> ${prof.stages.map(s => s.name).join(' → ')}
-        </div>
-      `;
+      if (previewEl) {
+        previewEl.innerHTML = `
+          <div class="flex justify-between items-center mb-1.5">
+            <span class="font-extrabold text-sm">${prof.name}</span>
+            <span class="px-2 py-0.5 rounded-full ${prof.isKnown ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'} text-[10px] font-bold">
+              ${prof.isKnown ? '✓ Reales Ziel-Profil erkannt' : '🌍 Auto-Schätzung + Live-Geo-Suche'}
+            </span>
+          </div>
+          <div class="grid grid-cols-2 gap-1 text-[11px] text-indigo-900">
+            <div>🛬 Flughafen: <b>${prof.iata}</b></div>
+            <div>🌡️ Sommer: <b>${prof.tempAir} °C (Wasser ${prof.tempWater} °C)</b></div>
+            <div>✈️ Flug-Richtwert: <b>~${prof.baseFlightPerPerson} € / Pers.</b></div>
+            <div>🚗 Mietwagen / Hotel: <b>${prof.carPerDay} €/T. • ${prof.hotelPerNight} €/N.</b></div>
+          </div>
+          <div class="mt-1.5 text-[11px] text-indigo-800">
+            <b>3 Etappen:</b> ${prof.stages.map(s => s.name).join(' → ')}
+          </div>
+        `;
+      }
     }
 
     function openAddModal() {
-      document.getElementById('add-query').value = '';
+      setElValue('add-query', '');
       currentAutoIdeaProfile = null;
       handleIdeaAutocomplete('');
-      document.getElementById('modal-add').classList.remove('hidden');
-      document.getElementById('modal-add').classList.add('flex');
-      setTimeout(() => document.getElementById('add-query').focus(), 50);
+      const m = document.getElementById('modal-add');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+      setTimeout(() => document.getElementById('add-query')?.focus(), 50);
     }
 
     function closeAddModal() {
-      document.getElementById('modal-add').classList.add('hidden');
-      document.getElementById('modal-add').classList.remove('flex');
+      const m = document.getElementById('modal-add');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    }
+
+    async function geocodePlaceNominatim(query) {
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`);
+        const data = await res.json();
+        if (Array.isArray(data) && data.length > 0) {
+          return { lat: parseFloat(data[0].lat), lon: parseFloat(data[0].lon) };
+        }
+      } catch (e) {}
+      return null;
     }
 
     async function submitAddDestination() {
@@ -2272,14 +2437,14 @@
       const baseText = manualName || rawQuery;
 
       if (!baseText) {
-        showToast('Bitte gib mindestens einen Ziel- oder Ländernamen ein (z. B. „Färöer“, „Korsika“ oder „Island“).', 'error');
+        showToast('Bitte gib mindestens einen Ziel- oder Ländernamen ein (z. B. „Färöer“ oder „Korsika“).', 'error');
         return;
       }
 
       const submitBtn = document.getElementById('btn-submit-add-dest');
       if (submitBtn) {
         submitBtn.disabled = true;
-        submitBtn.textContent = 'Suche Region...';
+        submitBtn.textContent = 'Suche Koordinaten...';
       }
 
       const prof = currentAutoIdeaProfile || buildSmartDestinationProfile(baseText);
@@ -2293,22 +2458,15 @@
       const km = parseFloat(document.getElementById('add-km').value) || prof.driveKm;
 
       let stages = JSON.parse(JSON.stringify(prof.stages));
-
-      // Bei freien Zielen echte Koordinaten über Nominatim ermitteln
       if (!prof.isKnown) {
-        const geo = await geocodeDestinationCenter(baseText);
-        if (geo) {
+        const geo = await geocodePlaceNominatim(name);
+        if (geo && !isNaN(geo.lat) && !isNaN(geo.lon)) {
           stages = [
-            { name: `${name} – Zentrum / Start`, nights: 4, lat: Number(geo.lat.toFixed(4)), lon: Number(geo.lon.toFixed(4)), routeStops: 'Hauptattraktionen & Familienausflüge' },
-            { name: `${name} – Nord / Naturregion`, nights: 4, lat: Number((geo.lat + 0.28).toFixed(4)), lon: Number((geo.lon + 0.22).toFixed(4)), routeStops: 'Wandern, Bootstour & lokale Küche' },
-            { name: `${name} – Küste / Erholung`, nights: 4, lat: Number((geo.lat - 0.22).toFixed(4)), lon: Number((geo.lon + 0.18).toFixed(4)), routeStops: 'Entspannter Abschluss' }
+            { name: `${name} – Hauptregion`, nights: 4, lat: geo.lat, lon: geo.lon, routeStops: 'Hauptattraktionen & Familienausflüge' },
+            { name: `${name} – Nord / Natur`, nights: 4, lat: geo.lat + 0.22, lon: geo.lon + 0.18, routeStops: 'Wandern, Bootstour & lokale Küche' },
+            { name: `${name} – Süd / Küste`, nights: 4, lat: geo.lat - 0.18, lon: geo.lon + 0.12, routeStops: 'Entspannter Abschluss' }
           ];
         }
-      }
-
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Ziel hinzufügen';
       }
 
       const newDest = {
@@ -2335,6 +2493,11 @@
         stages
       };
 
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Ziel hinzufügen';
+      }
+
       destinations.push(newDest);
       state.selectedDestId = newDest.id;
       activeMapLegIndex = -1;
@@ -2347,12 +2510,20 @@
 
     function toggleFerienModal() {
       const m = document.getElementById('modal-ferien');
+      if (!m) return;
       m.classList.toggle('hidden');
       m.classList.toggle('flex');
     }
 
-    function openBackupModal() { document.getElementById('modal-backup').classList.remove('hidden'); document.getElementById('modal-backup').classList.add('flex'); }
-    function closeBackupModal() { document.getElementById('modal-backup').classList.add('hidden'); document.getElementById('modal-backup').classList.remove('flex'); }
+    function openBackupModal() {
+      const m = document.getElementById('modal-backup');
+      if (m) { m.classList.remove('hidden'); m.classList.add('flex'); }
+    }
+
+    function closeBackupModal() {
+      const m = document.getElementById('modal-backup');
+      if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+    }
 
     function exportJSON() {
       const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({ state, destinations }, null, 2));
@@ -2388,19 +2559,14 @@
           const parsed = JSON.parse(e.target.result);
           if (parsed.destinations) destinations = parsed.destinations;
           if (parsed.state) {
-            state = { ...state, ...parsed.state, expert: { ...DEFAULT_EXPERT, ...(parsed.state.expert || {}) } };
-            if (typeof parsed.state.adults !== 'number' || typeof parsed.state.kids !== 'number') {
-              const preset = GROUPS[state.groupKey] || GROUPS['2_2'];
-              state.adults = preset.adults;
-              state.kids = preset.kids;
-            }
+            state = {
+              ...state,
+              ...parsed.state,
+              expert: { ...DEFAULT_EXPERT, ...(parsed.state.expert || {}) }
+            };
           }
-          activeMapLegIndex = -1;
-          syncGroupControls();
-          setElChecked('check-lock-start', state.lockEarliestStart);
-          updateSliderLabels();
-          updateExpertBadge();
           saveState();
+          loadStateAndDestinations();
           closeBackupModal();
           renderAll();
           showToast('Backup erfolgreich wiederhergestellt!', 'success');
@@ -2412,9 +2578,9 @@
     }
   </script>
 </head>
-<body class="min-h-full bg-slate-50 text-slate-900">
+<body class="min-h-full bg-slate-50 text-slate-900 pb-24">
   <!-- Toast Benachrichtigungen -->
-  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+  <div id="toast-container" class="fixed bottom-24 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
 
   <!-- Kopfzeile -->
   <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-md">
@@ -2424,7 +2590,7 @@
           <h1 class="text-base sm:text-lg font-black tracking-tight">Familien-Reiseplaner &amp; Kosten-Simulator</h1>
           <span class="px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 text-[11px] font-bold">Sachsen Edition</span>
         </div>
-        <p class="text-xs text-slate-400 mt-0.5">Live-Kostenvergleich, Abflughäfen, ±3-Tage-Matrix &amp; Etappen ab Sachsen</p>
+        <p class="text-xs text-slate-400 mt-0.5">Live-Kostenvergleich, Abflughäfen, ±3-Tage-Matrix &amp; Straßenrouten ab Sachsen</p>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
@@ -2475,16 +2641,15 @@
       </div>
 
       <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-        <!-- Flexible Reisegruppe + Erweiterter Modus -->
+        <!-- Block 1: Reisegruppe (frei wählbar) + Erweiterter Modus + Abflug -->
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
-          <div class="flex justify-between items-center gap-1">
-            <label for="group-select" class="font-bold text-slate-700">Reisegruppe (<span id="val-group-summary" class="text-indigo-600">4 Pers.</span>)</label>
-            <button type="button" onclick="openExpertModal()" title="Datengrundlage & Rechenparameter anpassen" class="relative inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white hover:bg-indigo-50 border border-slate-300 hover:border-indigo-300 text-[10px] font-bold text-slate-700 hover:text-indigo-700 transition">
+          <div class="flex justify-between items-center gap-2">
+            <label for="group-select" class="font-bold text-slate-700">Reisegruppe</label>
+            <button type="button" onclick="openExpertModal()" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white hover:bg-indigo-50 border border-slate-300 text-slate-700 hover:text-indigo-700 font-bold text-[10px] transition" title="Datengrundlage & Rechenannahmen anpassen">
               ⚙️ Erweitert
-              <span id="expert-active-dot" class="hidden w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+              <span id="expert-modified-dot" class="hidden w-1.5 h-1.5 rounded-full bg-indigo-600"></span>
             </button>
           </div>
-
           <select id="group-select" onchange="updateGroup(this.value)" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white font-bold">
             <option value="2_2">Familie (2 Erw + 2 Kinder)</option>
             <option value="2_1">Familie (2 Erw + 1 Kind)</option>
@@ -2496,27 +2661,26 @@
             <option value="custom">Individuelle Gruppe</option>
           </select>
 
-          <!-- Freie Personen-Stepper für jede beliebige Konstellation -->
           <div class="grid grid-cols-2 gap-2">
             <div class="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-2 py-1">
               <span class="text-[11px] font-semibold text-slate-600">Erw.</span>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="adjustGroupCount('adults', -1)" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700 flex items-center justify-center">−</button>
-                <span id="val-adults-count" class="font-extrabold text-slate-900 w-3 text-center">2</span>
-                <button type="button" onclick="adjustGroupCount('adults', 1)" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700 flex items-center justify-center">+</button>
+                <button type="button" onclick="adjustPersons('adults', -1)" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700">−</button>
+                <span id="val-adults-count" class="font-black text-slate-900 w-3 text-center">2</span>
+                <button type="button" onclick="adjustPersons('adults', 1)" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700">+</button>
               </div>
             </div>
             <div class="flex items-center justify-between bg-white border border-slate-200 rounded-lg px-2 py-1">
               <span class="text-[11px] font-semibold text-slate-600">Kinder</span>
               <div class="flex items-center gap-1.5">
-                <button type="button" onclick="adjustGroupCount('kids', -1)" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700 flex items-center justify-center">−</button>
-                <span id="val-kids-count" class="font-extrabold text-slate-900 w-3 text-center">2</span>
-                <button type="button" onclick="adjustGroupCount('kids', 1)" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700 flex items-center justify-center">+</button>
+                <button type="button" onclick="adjustPersons('kids', -1)" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700">−</button>
+                <span id="val-kids-count" class="font-black text-slate-900 w-3 text-center">2</span>
+                <button type="button" onclick="adjustPersons('kids', 1)" class="w-5 h-5 rounded bg-slate-100 hover:bg-slate-200 font-black text-slate-700">+</button>
               </div>
             </div>
           </div>
 
-          <div class="pt-0.5">
+          <div class="pt-1">
             <div class="flex justify-between items-center mb-1">
               <label for="input-depart-date" class="font-bold text-slate-700">Wunsch-Abflug</label>
               <span id="val-depart-weekday" class="font-extrabold text-indigo-600">Mo, 12.07.2027</span>
@@ -2525,6 +2689,7 @@
           </div>
         </div>
 
+        <!-- Block 2: Abflughafen & Komfort -->
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
           <div>
             <label for="select-origin-airport" class="font-bold text-slate-700 block mb-1">Abflughafen</label>
@@ -2551,6 +2716,7 @@
           </div>
         </div>
 
+        <!-- Block 3: Dauer & Verpflegung -->
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
           <div>
             <div class="flex justify-between font-bold text-slate-700 mb-1">
@@ -2577,6 +2743,7 @@
           </div>
         </div>
 
+        <!-- Block 4: Mietwagen-Versatz -->
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
           <label class="flex items-center gap-2 font-bold text-slate-700 cursor-pointer">
             <input type="checkbox" id="check-car-offset" checked onchange="updateParam('carOffsetEnabled', this.checked)" class="rounded border-slate-300 text-indigo-600" />
@@ -2590,6 +2757,9 @@
             </div>
             <input type="range" id="slider-car-offset" min="1" max="6" step="1" value="2" oninput="updateParam('carOffsetDays', this.value)" class="w-full accent-indigo-600" />
           </div>
+          <p class="text-[11px] text-slate-500 leading-relaxed">
+            Spart Mietwagentage, wenn die ersten Urlaubstage z. B. im Startort ohne Auto verbracht werden.
+          </p>
         </div>
       </div>
     </section>
@@ -2659,19 +2829,17 @@
         </div>
       </div>
 
-      <!-- SCHRITT 1: Anreise-Check – Abflughäfen & ±3-Tage Flugpreis-Matrix -->
-      <div class="space-y-4 rounded-2xl bg-slate-50/80 border border-slate-200 p-4 sm:p-5">
-        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 pb-3">
-          <div>
-            <div class="flex items-center gap-2">
-              <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black uppercase">Schritt 1 • Anreise</span>
-              <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">Abflughäfen im Vergleich</h3>
-            </div>
-            <p class="text-xs text-slate-500 mt-1">Klicke auf einen Abflughafen, um Ticketpreise, Zubringerkosten und die ±3-Tage-Matrix unten direkt darauf umzurechnen.</p>
+      <!-- SCHRITT 1: Anreise, Abflughäfen, Check24 & ±3-Tage Flugpreis-Matrix -->
+      <div class="rounded-2xl bg-slate-50/80 border border-slate-200 p-4 sm:p-5 space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="px-2 py-0.5 rounded-md bg-indigo-600 text-white text-[10px] font-black uppercase">Schritt 1 • Anreise</span>
+            <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-700">Abflughäfen im Vergleich &amp; Flugpreis-Matrix</h3>
           </div>
-          <span id="active-origin-badge" class="text-xs font-bold text-indigo-700 bg-indigo-100 px-2.5 py-1 rounded-full">LEJ</span>
+          <span id="active-origin-badge" class="text-xs font-bold text-indigo-600 bg-indigo-50 px-2.5 py-1 rounded-full">LEJ</span>
         </div>
 
+        <!-- Abflughäfen im Vergleich -->
         <div id="airports-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3"></div>
 
         <!-- Gabelflug & Mietwagen-Einweggebühr -->
@@ -2687,6 +2855,33 @@
           <div>
             <label for="detail-car-fee" class="font-bold text-slate-700 mr-1.5">Einweg-Mietwagen (€):</label>
             <input type="number" id="detail-car-fee" value="0" onchange="updateOneWayCarFee(this.value)" class="w-20 px-2 py-1 rounded-lg border border-slate-300 bg-white font-bold" />
+          </div>
+        </div>
+
+        <!-- Check24 Mietwagen-Direktcheck (inkl. SUV-Kategorie & Mietwagen-Versatz) -->
+        <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/90 flex flex-col lg:flex-row lg:items-center justify-between gap-3 text-xs">
+          <div class="space-y-1">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-black uppercase">Check24 Mietwagen</span>
+              <span id="check24-dates-summary" class="font-extrabold text-slate-900">–</span>
+            </div>
+            <div id="check24-station-summary" class="text-[11px] font-semibold text-slate-700">–</div>
+            <div id="check24-cat-examples" class="text-[11px] text-slate-500">–</div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 shrink-0">
+            <select id="select-car-category" onchange="updateCarCategory(this.value)" class="px-2.5 py-1.5 rounded-lg border border-amber-300 bg-white font-bold text-slate-800 text-xs">
+              <option value="suv_mid">SUV (Sportage / Symbioz / Rafale)</option>
+              <option value="kombi">Kombi (Octavia / Golf Variant)</option>
+              <option value="kompakt">Kompaktklasse (Golf / Leon)</option>
+              <option value="van">Van / 7-Sitzer (Touran / Espace)</option>
+            </select>
+            <button type="button" onclick="copyCheck24Summary()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-amber-100 text-slate-800 border border-amber-300 font-bold text-xs transition">
+              📋 Eckdaten kopieren
+            </button>
+            <a href="https://mietwagen.check24.de/mietwagen-am-flughafen" target="_blank" rel="noopener noreferrer" class="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow-sm transition">
+              🚗 Bei Check24 suchen ↗
+            </a>
           </div>
         </div>
 
@@ -2720,22 +2915,34 @@
         </div>
       </div>
 
-      <!-- SCHRITT 2: Systemvergleich Variante A vs. Variante B -->
+      <!-- SCHRITT 2: Systemvergleich Variante A vs. Variante B (helles, harmonisches Design) -->
       <div class="space-y-2.5">
         <div class="flex items-center gap-2">
           <span class="px-2 py-0.5 rounded-md bg-slate-800 text-white text-[10px] font-black uppercase">Schritt 2 • Systemvergleich</span>
           <h3 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Flug + Mietwagen vs. Eigenes Auto ab Leipzig</h3>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="p-4 rounded-xl bg-indigo-50/60 border border-indigo-200 space-y-1">
-            <div class="text-xs font-extrabold text-indigo-900">Variante A: Flug + Mietwagen vor Ort</div>
-            <div id="var-a-price" class="text-xl font-black text-indigo-700">0 €</div>
-            <p id="var-a-days-label" class="text-xs text-indigo-800">–</p>
+          <div id="sys-card-a" class="p-4 rounded-2xl bg-indigo-50/70 border-2 border-indigo-400 shadow-sm space-y-2 transition">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-extrabold text-indigo-950">✈️ Variante A: Flug + Mietwagen vor Ort</div>
+              <span id="var-a-rec-badge" class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold">✓ Empfohlen</span>
+            </div>
+            <div id="var-a-price" class="text-2xl font-black text-indigo-700">0 €</div>
+            <p id="var-a-days-label" class="text-xs text-slate-700">–</p>
+            <div class="pt-1 flex flex-wrap items-center gap-2">
+              <a href="https://mietwagen.check24.de/mietwagen-am-flughafen" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-amber-50 text-amber-800 border border-amber-300 text-[11px] font-bold transition">
+                🚗 Mietwagen bei Check24 prüfen ↗
+              </a>
+            </div>
           </div>
-          <div class="p-4 rounded-xl bg-slate-900 text-white space-y-2">
-            <div class="text-xs font-extrabold text-slate-300">Variante B: Eigenes Auto ab Leipzig</div>
-            <div id="var-b-price" class="text-xl font-black text-amber-300">0 €</div>
-            <div id="var-b-fact-badge" class="p-2.5 rounded-lg bg-slate-800 text-xs font-bold">–</div>
+          <div id="sys-card-b" class="p-4 rounded-2xl bg-white border border-slate-200 space-y-2 transition">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="text-xs font-extrabold text-slate-800">🚗 Variante B: Eigenes Auto ab Leipzig</div>
+              <span id="var-b-rec-badge" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">–</span>
+            </div>
+            <div id="var-b-price" class="text-2xl font-black text-slate-900">0 €</div>
+            <p id="var-b-cost-detail" class="text-[11px] text-slate-500">–</p>
+            <div id="var-b-fact-badge" class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold">–</div>
           </div>
         </div>
       </div>
@@ -2803,7 +3010,6 @@
       </div>
 
       <div class="space-y-4 text-xs">
-        <!-- Block 1: Eigenes Auto (Variante B) -->
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
           <div class="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">🚗 Eigenes Auto (Variante B)</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2852,7 +3058,6 @@
           </div>
         </div>
 
-        <!-- Block 2: Flug & Matrix-Logik -->
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
           <div class="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">✈️ Flug- &amp; Matrix-Faktoren</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2880,7 +3085,6 @@
           </div>
         </div>
 
-        <!-- Block 3: Verpflegungs-Gewichtung nach Personen -->
         <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-3">
           <div class="font-extrabold text-slate-800 uppercase tracking-wider text-[11px]">🍽️ Verpflegungs-Skalierung (Basis: 2 Erw + 2 Kinder = 100 %)</div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -2949,11 +3153,11 @@
           <div class="grid grid-cols-2 gap-1.5">
             <div>
               <label for="edit-dest-temp-air" class="font-bold text-slate-600 block mb-1">Luft °C</label>
-              <input type="number" id="edit-dest-temp-air" class="w-full px-2 py-1.5 rounded-lg border border-slate-300" />
+              <input type="number" id="edit-dest-temp-air" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
             </div>
             <div>
               <label for="edit-dest-temp-water" class="font-bold text-slate-600 block mb-1">Wasser °C</label>
-              <input type="number" id="edit-dest-temp-water" class="w-full px-2 py-1.5 rounded-lg border border-slate-300" />
+              <input type="number" id="edit-dest-temp-water" class="w-full px-2.5 py-1.5 rounded-lg border border-slate-300" />
             </div>
           </div>
         </div>
@@ -3080,5 +3284,37 @@
       </div>
     </div>
   </div>
+
+  <!-- Mitscrollendes Info-Dock (Desktop: kompakte Floating-Karte unten rechts / Mobil: schlanke Bottom-Bar) -->
+  <aside id="floating-dock" class="fixed bottom-3 left-3 right-3 lg:left-auto lg:right-5 lg:bottom-5 lg:w-80 z-40 bg-white/95 backdrop-blur-md border border-indigo-200 shadow-xl rounded-2xl overflow-hidden">
+    <div class="px-3.5 py-2 bg-slate-900 text-white flex items-center justify-between gap-2">
+      <div class="min-w-0">
+        <div id="dock-dest-name" class="text-xs font-black truncate">–</div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="dock-total-price" class="text-sm font-black text-amber-300">0 €</span>
+        <button type="button" id="floating-dock-toggle-btn" onclick="toggleFloatingDock()" class="px-2 py-0.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200 transition">
+          ▼ Einklappen
+        </button>
+      </div>
+    </div>
+    <div id="floating-dock-body" class="px-3.5 py-2.5 space-y-2 text-xs">
+      <div class="flex items-center justify-between gap-2 text-[11px] text-slate-600">
+        <span id="dock-meta-line" class="truncate">–</span>
+        <span id="dock-per-person" class="font-extrabold text-indigo-600 shrink-0">–</span>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <a id="dock-btn-flights" href="https://www.google.com/travel/flights" target="_blank" rel="noopener noreferrer" class="py-1.5 text-center rounded-lg bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 font-bold text-[11px] transition">
+          ✈️ Flüge
+        </a>
+        <a href="https://mietwagen.check24.de/mietwagen-am-flughafen" target="_blank" rel="noopener noreferrer" class="py-1.5 text-center rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] transition">
+          🚗 Check24
+        </a>
+        <a id="dock-btn-route" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" class="py-1.5 text-center rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-[11px] transition">
+          🗺️ Route
+        </a>
+      </div>
+    </div>
+  </aside>
 </body>
 </html>
